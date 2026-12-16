@@ -6,7 +6,8 @@
 # one restarts from its Dakota restart file (only the missing evaluations run).
 export HOME=/home/sprite PATH=/home/sprite/.nix-profile/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd)
-exec 9>$HOME/.queue.lock
+# a second queue on the same Sprite: QUEUE_LOCK=$HOME/.queue2.lock
+exec 9>${QUEUE_LOCK:-$HOME/.queue.lock}
 flock -n 9 || { echo "queue already running"; sleep infinity; }
 for s in "$@"; do
   R=$HERE/$s/run_local

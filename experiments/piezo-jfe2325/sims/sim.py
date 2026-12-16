@@ -158,6 +158,19 @@ class Ng:
                         out, vals = self._run_checked(body + '.options cshunt=1e-15\n', control, timeout)
                     finally:
                         self.trap = False
+                if 'imestep too small' in out:
+                    # NOTE: last, once more under Gear with ngspice's default
+                    # reltol (1e-3, this deck only). The JFET-cascode
+                    # topologies 5 and 6 stall at t < 1 ns in the step test
+                    # under both integration methods at reltol 1e-4 and run
+                    # at 1e-3. Only a deck that would otherwise fail gets
+                    # here; the rest-point check still applies.
+                    self.retries += 1
+                    keep_rt, self.reltol = self.reltol, 1e-3
+                    try:
+                        out, vals = self._run_checked(body + '.options cshunt=1e-15\n', control, timeout)
+                    finally:
+                        self.reltol = keep_rt
         finally:
             self.solver = keep
         return out, vals
@@ -495,8 +508,13 @@ def _op_try(ng, body, ctl, key):
     for solver, extra in OP_TRIES:
         ng.solver = solver
         out, v = ng.run(extra + body, ctl, timeout=30)
+        # NOTE: a supply current over 1 A is a false point too: after its gmin
+        # and source stepping fail, ngspice's 'transient op' can report a
+        # state that breaks KCL (seen in topology 9: drain rail at 0 V, 6.5 A
+        # from each supply). The circuit draws tens of mA.
         good = all(n in v and math.isfinite(v[n]) and abs(v[n]) < 40 for n in OP_NODES) and \
-            key in v and not _op_failed(out)
+            key in v and not _op_failed(out) and \
+            all(abs(v.get(k, 0.0)) < 1.0 for k in ('ipos', 'ineg'))
         if good:
             ng.op_solver = (solver, extra)
             return True, v
