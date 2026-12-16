@@ -7,6 +7,10 @@
 export HOME=/home/sprite USER=sprite
 export PATH=$HOME/.nix-profile/bin:$HOME/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd)
+# Sprites restart every defined service when they wake, so two service names
+# can run this at once. Only one may work; the other just waits.
+exec 9>$HOME/.setup.lock
+flock -n 9 || { echo "setup already running"; sleep infinity; }
 rm -f $HOME/setup.done $HOME/setup.failed
 if ! command -v nix-build >/dev/null; then
   sudo install -d -m755 -o sprite -g sprite /nix
@@ -25,7 +29,7 @@ cd $HOME/nixenv
      -c conda-forge --override-channels "$(grep -v '^#' "$HERE/dakota-conda.txt")" > $HOME/dk.log 2>&1 ) & P2=$!
 wait $P1; R1=$?; wait $P2
 if [ $R1 = 0 ] && [ -x $HOME/dakota-env/bin/dakota ]; then
-  nix-shell shell.nix --run 'ngspice -v 2>&1 | grep ngspice; python3 -c "import sys,numpy,scipy,matplotlib;print(\"python\",sys.version.split()[0],\"numpy\",numpy.__version__,\"scipy\",scipy.__version__,\"matplotlib\",matplotlib.__version__)"; git --version' > versions.txt 2>&1
+  nix-shell shell.nix --run 'ngspice -v 2>&1 | grep -Ei "ngspice-|solver"; python3 -c "import sys,numpy,scipy,matplotlib;print(\"python\",sys.version.split()[0],\"numpy\",numpy.__version__,\"scipy\",scipy.__version__,\"matplotlib\",matplotlib.__version__)"; git --version' > versions.txt 2>&1
   $HOME/dakota-env/bin/dakota -v | head -1 >> versions.txt 2>&1
   touch $HOME/setup.done
 else
