@@ -1,4 +1,0 @@
-# Dakota is not in nixpkgs. Installed with micromamba from conda-forge:
-#   micromamba create -y -p $HOME/dakota-env -c conda-forge dakota=6.16.0=py310pl5321h84a3872_3
-# Same build as the local runs (/opt/dakota-conda). Use DAKOTA=$HOME/dakota-env/bin/dakota.
-dakota=6.16.0=py310pl5321h84a3872_3

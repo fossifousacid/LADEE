@@ -18,8 +18,8 @@ for s in "$@"; do
     echo "$(date -u +%FT%TZ) resume $s from $prev" >> "$HERE/$s/queue.log"
   fi
   echo "$(date -u +%FT%TZ) start $s" >> "$HERE/$s/queue.log"
-  if nix-shell $HOME/nixenv/shell.nix --run \
-      "PZ_SIM=piezo DAKOTA=$HOME/dakota-env/bin/dakota $HERE/run_study.sh $s local $extra" \
+  if nix develop "path:$HERE/../nix" -c env PZ_SIM=piezo \
+      "$HERE/run_study.sh" "$s" local $extra \
       >> "$HERE/$s/queue.log" 2>&1; then
     touch "$R/DONE"; echo "$(date -u +%FT%TZ) done $s" >> "$HERE/$s/queue.log"
   else

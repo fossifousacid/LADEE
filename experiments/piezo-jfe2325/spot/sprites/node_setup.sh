@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SUPERSEDED: the rebuild trial's Sprites are set up from nix/flake.nix (the
+# single source of truth for the toolchain) by nix/setup_sprite.sh. This
+# script came with the branch and is not used by those runs.
 # Prepare one Sprite (control or worker) for the studies.
 # Run from the folder that holds pz-min.tar.xz:
 #     bash node_setup.sh worker

@@ -1,43 +1,40 @@
 #!/bin/bash
-# Set up one Fly Sprite with the pinned toolchain. Run as a Sprite service
-# (background jobs started from a plain exec are killed when the exec ends).
-#   1. single-user Nix, then the pinned shell in nix/shell.nix, all from binary
-#      caches (cache.nixos.org, and nix/cache for the KLU ngspice)
-#   2. Dakota 6.16.0 from conda-forge with micromamba (nixpkgs has no Dakota)
+# Set up one Fly Sprite from nix/flake.nix, the single source of truth for
+# the toolchain. Run as a Sprite service (background jobs started from a plain
+# exec are killed when the exec ends). Nothing here names a version: the flake
+# and flake.lock do. The only thing outside the flake is the Nix installer.
+#   1. single-user Nix, with flakes on
+#   2. the flake's ngspice, from its binary cache with local builds forbidden
+#      (so a setup that succeeds compiled nothing), then its dev shell
+#   3. Dakota, from the flake's pinned conda-forge package list
 # Writes ~/setup.done and ~/nixenv/versions.txt, or ~/setup.failed.
 export HOME=/home/sprite USER=sprite
-export PATH=$HOME/.nix-profile/bin:$HOME/bin:$PATH
+export PATH=$HOME/.nix-profile/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd)
+FLAKE=path:$HERE
 # Sprites restart every defined service when they wake, so two service names
 # can run this at once. Only one may work; the other just waits.
 exec 9>$HOME/.setup.lock
 flock -n 9 || { echo "setup already running"; sleep infinity; }
 rm -f $HOME/setup.done $HOME/setup.failed
-if ! command -v nix-build >/dev/null; then
+if ! command -v nix >/dev/null; then
   sudo install -d -m755 -o sprite -g sprite /nix
   curl -sL -o $HOME/nix-install.sh https://nixos.org/nix/install
   sh $HOME/nix-install.sh --no-daemon --yes > $HOME/nix-install.log 2>&1
 fi
-mkdir -p $HOME/nixenv && cp "$HERE/shell.nix" $HOME/nixenv/shell.nix
-mkdir -p $HOME/.config/nix && cp "$HERE/nix.conf" $HOME/.config/nix/nix.conf
-cd $HOME/nixenv
-# ngspice comes from the cache in nix/cache; --max-jobs 0 makes this fail
-# rather than compile it, so a setup that succeeds compiled nothing.
-( nix-build shell.nix -A ngspiceKlu --no-out-link --max-jobs 0 &&
-  nix-build shell.nix -A inputDerivation -o env ) > build.log 2>&1 & P1=$!
-( export MAMBA_ROOT_PREFIX=$HOME/mamba
-  if [ ! -x $HOME/bin/micromamba ]; then
-    mkdir -p $HOME/bin
-    curl -sL https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C $HOME bin/micromamba
-  fi
-  [ -x $HOME/dakota-env/bin/dakota ] || micromamba create -y -p $HOME/dakota-env \
-     -c conda-forge --override-channels "$(grep -v '^#' "$HERE/dakota-conda.txt")" > $HOME/dk.log 2>&1 ) & P2=$!
-wait $P1; R1=$?; wait $P2
-if [ $R1 = 0 ] && [ -x $HOME/dakota-env/bin/dakota ]; then
-  nix-shell shell.nix --run 'ngspice -v 2>&1 | grep -Ei "ngspice-|solver"; python3 -c "import sys,numpy,scipy,matplotlib;print(\"python\",sys.version.split()[0],\"numpy\",numpy.__version__,\"scipy\",scipy.__version__,\"matplotlib\",matplotlib.__version__)"; git --version' > versions.txt 2>&1
-  $HOME/dakota-env/bin/dakota -v | head -1 >> versions.txt 2>&1
+# machine settings, not pins: flakes on, and take the flake's nixConfig
+# (its binary cache and key) without asking
+mkdir -p $HOME/.config/nix
+printf 'experimental-features = nix-command flakes\naccept-flake-config = true\n' > $HOME/.config/nix/nix.conf
+mkdir -p $HOME/nixenv && cd $HOME/nixenv
+{ nix build "$FLAKE#ngspice" --no-link --max-jobs 0 &&
+  nix develop "$FLAKE" --profile $HOME/nixenv/dev -c true &&
+  nix run "$FLAKE#dakota-env"; } > build.log 2>&1
+R=$?
+if [ $R = 0 ]; then
+  nix develop "$FLAKE" -c bash -c 'ngspice -v 2>&1 | grep -Ei "ngspice-|solver"; python3 -c "import sys,numpy,scipy,matplotlib;print(\"python\",sys.version.split()[0],\"numpy\",numpy.__version__,\"scipy\",scipy.__version__,\"matplotlib\",matplotlib.__version__)"; git --version; $DAKOTA -v | head -1' > versions.txt 2>&1
   touch $HOME/setup.done
 else
-  echo "nix=$R1" > $HOME/setup.failed
+  echo "setup=$R (see ~/nixenv/build.log)" > $HOME/setup.failed
 fi
 echo finished; sleep infinity
