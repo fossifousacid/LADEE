@@ -7,6 +7,8 @@ The Monte Carlo that ran on the Fly Sprites (`results/sprites_mc_v4stab/`)
 checked stability only, not gain, flatness, THD or noise. That gap is why the
 spec gate below exists, and no study runs any more without passing it.
 
+A diagram of how Dakota, the sims, the gate and the Sprites fit together, with what isn't wired up yet marked in red, is in [`docs/toolflow.md`](docs/toolflow.md).
+
 ## Spec gate (read this before running anything)
 
 | File | What it does |
