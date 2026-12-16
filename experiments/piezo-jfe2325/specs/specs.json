@@ -129,7 +129,8 @@
     },
     "min_gap": 0.01
    },
-   "note": "the 50 mV rms test level is my assumption"
+   "note": "test levels: see conditions.thd_levels (replaces the 50 mV / 300 mV points I had assumed)",
+   "condition": "thd_levels"
   },
   {
    "id": "thd_max",
@@ -155,7 +156,8 @@
     },
     "min_gap": 0.1
    },
-   "note": "the 300 mV rms test level is my assumption"
+   "note": "test levels: see conditions.thd_levels (replaces the 50 mV / 300 mV points I had assumed)",
+   "condition": "thd_levels"
   },
   {
    "id": "thd_swing",
@@ -181,7 +183,8 @@
     },
     "min_gap": 0.05
    },
-   "note": ""
+   "note": "test levels: see conditions.thd_levels (replaces the 50 mV / 300 mV points I had assumed)",
+   "condition": "thd_levels"
   },
   {
    "id": "noise",
@@ -652,5 +655,33 @@
    },
    "note": "\"a few seconds\" was my wording, no number from you"
   }
- ]
+ ],
+ "conditions": {
+  "thd_levels": {
+   "what": "THD is measured at a log sweep of 16 sine levels, 10 mV to 10 V rms, 5 points per decade, at 1 kHz",
+   "source": "user: \"logarithmic sampling ... start at 10 mV end at like 10V\", \"5 points/decade\" (2026-12-16)",
+   "levels_vrms": [
+    0.01,
+    0.01585,
+    0.02512,
+    0.03981,
+    0.0631,
+    0.1,
+    0.1585,
+    0.2512,
+    0.3981,
+    0.631,
+    1.0,
+    1.585,
+    2.512,
+    3.981,
+    6.31,
+    10.0
+   ],
+   "pending": [
+    "are the levels input rms (at the piezo) or output rms?",
+    "which levels does the 0.01 % limit apply to, and which the 0.1 % limit?"
+   ]
+  }
+ }
 }

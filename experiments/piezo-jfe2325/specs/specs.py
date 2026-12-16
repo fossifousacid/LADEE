@@ -19,6 +19,11 @@ def load(path=PATH):
     return json.load(open(path))['specs']
 
 
+def conditions(path=PATH):
+    """Test conditions shared by several specs; any with 'pending' questions block runs."""
+    return json.load(open(path)).get('conditions', {})
+
+
 def judge(spec, value):
     """'pass', 'fail', 'no_limit' or 'missing' for one measured value."""
     if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):

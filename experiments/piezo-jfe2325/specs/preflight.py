@@ -25,6 +25,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'v4', 'sim'))
 import specs as SPECS  # noqa: E402
+CONDITIONS = SPECS.conditions()
 
 CACHE = os.path.join(HERE, 'selftest_cache')
 STAGE_OF = {'pm_min_deg': 'loop', 'gm_db': 'loop', 'cl_lf_peak_db': 'loop', 'kick_decay_max': 'kick',
@@ -236,6 +237,9 @@ def check(study, sim, run_selftest=True):
             o in (met + '_max', met + '_min', 'neg_' + met + '_max', 'neg_' + met + '_min', met) for o in st['objectives'])
         if sp['limit'] is None and not objective:
             why.append('no limit from you')
+        cond = CONDITIONS.get(sp.get('condition'), {})
+        if cond.get('pending'):
+            why.append(f"test condition {sp['condition']} not settled ({len(cond['pending'])} question(s) open)")
         measured = bool(set(sp['sims']) & kinds)
         if not measured:
             why.append(f'{sim} does not measure it')
