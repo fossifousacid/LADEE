@@ -1,7 +1,8 @@
 #!/bin/bash
 # Set up one Fly Sprite with the pinned toolchain. Run as a Sprite service
 # (background jobs started from a plain exec are killed when the exec ends).
-#   1. single-user Nix, then the pinned shell in nix/shell.nix (binary cache only)
+#   1. single-user Nix, then the pinned shell in nix/shell.nix, all from binary
+#      caches (cache.nixos.org, and nix/cache for the KLU ngspice)
 #   2. Dakota 6.16.0 from conda-forge with micromamba (nixpkgs has no Dakota)
 # Writes ~/setup.done and ~/nixenv/versions.txt, or ~/setup.failed.
 export HOME=/home/sprite USER=sprite
@@ -18,8 +19,12 @@ if ! command -v nix-build >/dev/null; then
   sh $HOME/nix-install.sh --no-daemon --yes > $HOME/nix-install.log 2>&1
 fi
 mkdir -p $HOME/nixenv && cp "$HERE/shell.nix" $HOME/nixenv/shell.nix
+mkdir -p $HOME/.config/nix && cp "$HERE/nix.conf" $HOME/.config/nix/nix.conf
 cd $HOME/nixenv
-( nix-build shell.nix -A inputDerivation -o env > build.log 2>&1 ) & P1=$!
+# ngspice comes from the cache in nix/cache; --max-jobs 0 makes this fail
+# rather than compile it, so a setup that succeeds compiled nothing.
+( nix-build shell.nix -A ngspiceKlu --no-out-link --max-jobs 0 &&
+  nix-build shell.nix -A inputDerivation -o env ) > build.log 2>&1 & P1=$!
 ( export MAMBA_ROOT_PREFIX=$HOME/mamba
   if [ ! -x $HOME/bin/micromamba ]; then
     mkdir -p $HOME/bin
