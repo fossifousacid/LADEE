@@ -1,6 +1,10 @@
 # Pinned toolchain for the piezo-jfe2325 rebuild trial (used on the Fly Sprites).
-# Two nixpkgs pins, both served from the binary cache (nothing compiles):
+# Two nixpkgs pins, served from the binary cache except for ngspice:
 #   nixos-24.05 at b134951a: ngspice 42, the same version as the local runs.
+#     nixpkgs builds ngspice without the KLU solver (true of 42, 44.2 and 45),
+#     and the sim asks for KLU, as the local Ubuntu build has it. So ngspice 42
+#     is rebuilt here with --enable-klu: the one package that compiles (a few
+#     minutes); everything else comes from the binary cache.
 #   nixos-25.11 at b6018f87: Python 3.13 with numpy 2.3, scipy 1.16 and
 #     matplotlib 3.10, plus git. The sim needs numpy 2 (np.trapezoid), so the
 #     24.05 Python (numpy 1.26) can't be used.
@@ -15,10 +19,13 @@ let
     url = "https://github.com/NixOS/nixpkgs/archive/b6018f87da91d19d0ab4cf979885689b469cdd41.tar.gz";
     sha256 = "0ln4yw7z3g9lb0x081hc0pd2j1wsx2qqf6bgmwwvdbkcl4bcy1dp";
   }) { config = {}; overlays = []; };
+  ngspiceKlu = ngspicePkgs.ngspice.overrideAttrs (old: {
+    configureFlags = (old.configureFlags or [ ]) ++ [ "--enable-klu" ];
+  });
 in
 pkgs.mkShell {
   packages = [
-    ngspicePkgs.ngspice
+    ngspiceKlu
     # plain python3 plus its packages: mkShell's setup hook puts them on
     # PYTHONPATH, so no python3.withPackages env (that compiles a small C
     # launcher per script, which stalled on the Sprites)
@@ -30,5 +37,6 @@ pkgs.mkShell {
     pkgs.coreutils
     pkgs.gnused
     pkgs.gawk
+    pkgs.bc
   ];
 }
