@@ -2,6 +2,7 @@
 experiments/*/models/vendor/*.lib
 experiments/*/models/vendor/*.sub
 experiments/*/models/user/*.lib
+experiments/*/models/vendor/bc84x/*.lib
 experiments/*/v*/circuit/jfe2325_param.lib
 # Tool bundles and blobs: installed by setup scripts, never committed
 *.tgz

@@ -12,10 +12,12 @@ copyright, so they are not kept in this public repository. This script:
      circuit/jfe2325_param.lib used by v2, v3 and v4, and checks that each
      comes out byte for byte the same as the file the results were made with.
 
-Two files can't be downloaded by a script; place them yourself first:
+These can't be downloaded by a script; place them yourself first:
   models/vendor/opa1692_ti.lib   TI's OPA1692 PSpice model (ti.com, OPA1692
                                  product page, "PSpice model", Final 1.2)
   models/user/jfe2325_ng.lib     the JFE2325 model adapted for ngspice
+  models/vendor/bc84x/*.lib      Nexperia / Diodes BJT model cards, from the
+                                 vendor URLs in models/vendor/bc84x/README.md
 
     python3 scripts/setup_models.py          # exits 1 if anything is missing or differs
 """
@@ -27,7 +29,10 @@ MIRROR = ('https://raw.githubusercontent.com/kicad-spice-library/KiCad-Spice-Lib
 DOWNLOAD = {'models/vendor/opa1611_ti.lib': MIRROR + 'OPA1611.txt',
             'models/vendor/ad797_adi.sub': MIRROR + 'ad797.sub'}
 HAND = {'models/vendor/opa1692_ti.lib': "TI's OPA1692 PSpice model",
-        'models/user/jfe2325_ng.lib': 'the JFE2325 ngspice model'}
+        'models/user/jfe2325_ng.lib': 'the JFE2325 ngspice model',
+        'models/vendor/bc84x/nxp_bc848b_q.lib': "Nexperia's BC848B-Q model card (see models/vendor/bc84x/README.md)",
+        'models/vendor/bc84x/nxp_bc847qas.lib': "Nexperia's BC847QAS model card (see models/vendor/bc84x/README.md)",
+        'models/vendor/bc84x/dio_bc847c.lib': "Diodes Inc.'s BC847C model card (see models/vendor/bc84x/README.md)"}
 DERIVED = {  # output: (input, how, expected sha256)
     'models/vendor/opa1611_ti_ngspice.lib': ('models/vendor/opa1611_ti.lib', 'opamp',
         '55080f4b2d5bf4b31bcfbd3b8bd0b2f63a40f7c6415ea47a3d495846a403fb05'),
@@ -60,7 +65,7 @@ def sha(b):
 
 def sums():
     out = {}
-    for d in ('models/vendor', 'models/user'):
+    for d in ('models/vendor', 'models/user', 'models/vendor/bc84x'):
         p = os.path.join(ROOT, d, 'SHA256SUMS')
         for line in open(p):
             h, name = line.split()
