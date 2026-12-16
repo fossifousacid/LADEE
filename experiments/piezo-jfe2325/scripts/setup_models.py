@@ -8,9 +8,9 @@ copyright, so they are not kept in this public repository. This script:
      KiCad-Spice-Library mirror at a fixed commit, if they are missing;
   2. checks every model file against models/*/SHA256SUMS;
   3. makes the ngspice versions of the TI op-amp models (one substitution,
-     see models/vendor/README.md) and the parameterized JFET model
-     circuit/jfe2325_param.lib used by v2, v3 and v4, and checks that each
-     comes out byte for byte the same as the file the results were made with.
+     see models/vendor/README.md) and a parameterized JFET model
+     models/user/jfe2325_param.lib (IDSS and pinch-off as parameters, for
+     corners and Monte Carlo), and checks each byte for byte.
 
 These can't be downloaded by a script; place them yourself first:
   models/vendor/opa1692_ti.lib   TI's OPA1692 PSpice model (ti.com, OPA1692
@@ -39,9 +39,8 @@ DERIVED = {  # output: (input, how, expected sha256)
     'models/vendor/opa1692_ti_ngspice.lib': ('models/vendor/opa1692_ti.lib', 'opamp_lf',
         'af8c3f7b01cae6abcf37a78dca8c9bae9ba750841df7cc7296d09275b33ba01b'),
 }
-PARAM_SHA = '2ccda10de6c07ee83b9929881ca77e5463884a9210b33770d71156df14bcb332'
-PARAM_OUT = ['v2/circuit/jfe2325_param.lib', 'v3/circuit/jfe2325_param.lib',
-             'v4/circuit/jfe2325_param.lib']
+PARAM_SHA = 'a63982b09c8db18324a0b9b179599a2e0d8a7da00c822e0697d19cd3fb4ce0d9'
+PARAM_OUT = ['models/user/jfe2325_param.lib']
 HEADER = '''* =====================================================================
 *  JFE2325P: the user's JFE2325 model (models/user/jfe2325_ng.lib) with
 *  two numbers turned into parameters so corners and Monte Carlo can
@@ -51,7 +50,7 @@ HEADER = '''* ==================================================================
 *    vto   (user file: -1.1)   pinch-off voltage
 *
 *  With the defaults this is the same device as the user's file
-*  (checked by v2/sim/check_param_model.py). The user's file sets N=1
+*  (checked by simulation when this was set up). The user's file sets N=1
 *  on the JFET, which ngspice's JFET does not accept and ignores (the
 *  default is already 1), so it is left out here.
 *  Pins: G S D, same order as the user's .SUBCKT JFE2325.

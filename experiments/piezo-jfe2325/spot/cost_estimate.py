@@ -2,7 +2,7 @@
 """What would a study cost on EC2 Spot, and how long would it take?
 
     python3 spot/cost_estimate.py --sims 1e6 --sim-seconds 0.08
-    python3 spot/cost_estimate.py --evals-jsonl dakota/mc_process/run_local/evals.jsonl --sims 1e6
+    python3 spot/cost_estimate.py --evals-jsonl dakota/<study>/run_local/evals.jsonl --sims 1e6
 
 Model (simple on purpose, every input is a flag):
   core-hours = sims * seconds-per-sim / 3600 * (1 + rerun share)

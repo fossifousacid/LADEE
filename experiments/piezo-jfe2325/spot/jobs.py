@@ -15,28 +15,30 @@ harmless: the second result simply overwrites the first.
 import json, os, socket, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'sim'))
-import run_sim  # noqa: E402
-sys.path.insert(0, os.path.join(ROOT, 'v2', 'sim'))
-import run_sim2  # noqa: E402
-sys.path.insert(0, os.path.join(ROOT, 'v3', 'sim'))
-import run_sim3  # noqa: E402
-sys.path.insert(0, os.path.join(ROOT, 'v4', 'sim'))
-import run_sim4  # noqa: E402
-import run_stab4  # noqa: E402
-import run_full4  # noqa: E402
 
-# which simulator a job asks for: "v1" (piezo_frontend.cir), "v2" (audio front ends),
-# "v3" (low-power front end, OPA1692 at +-18 V), "v4" (no gate resistor, T4a/T4b)
-SIMS = {'v1': run_sim.run, 'v2': run_sim2.run, 'v3': run_sim3.run, 'v4': run_sim4.run,
-        'v4stab': run_stab4.run,   # board-level stability / HF / start-up (v4/sim/run_stab4.py)
-        'v4full': run_full4.run}   # every spec in specs/specs.json: design, performance, stability
+# Which simulator a job asks for (job["sim"], set from $PZ_SIM by
+# dakota/driver.py). Register each one here:
+#     SIMS = {'perf': my_sim.run, ...}
+# A simulator is called as run(params, temp_c=...) and returns a dict of
+# metrics, with 'ok': True when it finished. If it stops a sample at the
+# first failed requirement, it puts the requirement's name in 'fail_check'
+# and leaves out the metrics it never measured.
+def _selftest(params, temp_c=25.0):
+    """A stand-in simulator with no circuit, for testing the queues and
+    fleets (spot/aws/test_with_moto.sh): deterministic and instant."""
+    a, b = params.get('a', 1.0), params.get('b', 1.0)
+    return {'ok': True, 'y': a * b + temp_c, 'z': a - b}
+
+
+SIMS = {'selftest': _selftest}
 
 
 def execute(job):
     t0 = time.time()
     out = []
-    sim = SIMS[job.get('sim', 'v1')]
+    if job.get('sim') not in SIMS:
+        raise KeyError(f"no simulator registered as {job.get('sim')!r} in spot/jobs.py")
+    sim = SIMS[job['sim']]
     for c in job['corners']:
         params = dict(job['design'])
         params.update(c.get('process', {}))

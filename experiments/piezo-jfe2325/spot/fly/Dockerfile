@@ -7,13 +7,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ngspice python3 python3-numpy ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /pz
-COPY circuit ./circuit
+# copy the models, the job runner and whatever folders hold the circuits
+# and simulations (add a COPY line for each one you create)
 COPY models ./models
-COPY sim ./sim
 COPY spot ./spot
-COPY v2 ./v2
-COPY v3 ./v3
-COPY v4 ./v4
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 ENTRYPOINT ["/usr/bin/tini", "--"]
 # default role: broker. Workers override the command (fleet.sh).

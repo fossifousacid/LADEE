@@ -1,7 +1,0 @@
-* =====================================================================
-*  Op-amp wrapper for v3, same pin order as v2:   INP INN VP VN OUT
-*  The model is TI's OPA1692 file (models/vendor/), one channel.
-* =====================================================================
-.SUBCKT OPAMP_OPA1692 INP INN VP VN OUT
-XU INP INN VP VN OUT OPA1692          ; TI pins: IN+ IN- VCC VEE OUT
-.ENDS OPAMP_OPA1692

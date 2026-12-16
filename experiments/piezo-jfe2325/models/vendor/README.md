@@ -12,8 +12,8 @@ compared against the vendors' current downloads. `SHA256SUMS` fixes the
 exact bytes used. If you can download the models from TI and ADI directly,
 drop them in here and diff.
 
-**One change for ngspice** (`opa1611_ti_ngspice.lib`, made by a `sed` line,
-see `../../v2/README.md`): TI's model marks its internal resistors noiseless
+**One change for ngspice** (`opa1611_ti_ngspice.lib`, made by
+`scripts/setup_models.py`): TI's model marks its internal resistors noiseless
 with `T_ABS=-273.15`, a PSpice idiom ngspice ignores, which made the model
 report about 15 µV/√Hz. ngspice's own switch for this is `noisy=0`. After the
 change the model gives 1.3 nV/√Hz at 1 kHz in a gain-of-11 test

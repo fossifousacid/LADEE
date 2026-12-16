@@ -2,7 +2,7 @@
 """What a study costs on Fly.io Machines, and how long it takes.
 
     python3 spot/fly/cost_fly.py --machines 4 --hours 1.5
-    python3 spot/fly/cost_fly.py --evals-jsonl dakota/v4_casc/run_spotsim/evals.jsonl --evals 1200 --machines 4
+    python3 spot/fly/cost_fly.py --evals-jsonl dakota/<study>/run_spotsim/evals.jsonl --evals 1200 --machines 4
 
 Prices: the per-hour table on https://fly.io/docs/about/pricing/ as read
 on 2026-12-16 (the copy the tool showed was dated 2026-09-23; the page

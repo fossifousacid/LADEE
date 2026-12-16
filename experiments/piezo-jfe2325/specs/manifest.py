@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write or finish run_manifest.json for one Dakota run: which code (git
 commit, and whether the tree had uncommitted changes), which study file and
-seed, which tool versions, which spec table, and when it ran.
+seed, which tool versions, which version of SPEC.md, and when it ran.
 
     python3 specs/manifest.py start <study.in> <sim> <mode>
     python3 specs/manifest.py end <exit code>
@@ -35,15 +35,14 @@ def start(study, sim, mode):
     text = open(study).read()
     seed = re.search(r'\bseed\s*=\s*(\d+)', text)
     dakota = os.environ.get('DAKOTA', 'dakota')
-    sys.path.insert(0, os.path.join(ROOT, 'specs'))
-    import specs as S
     m = {
         'study': os.path.basename(study), 'study_sha256': sha(study),
         'seed': int(seed.group(1)) if seed else None,
         'sim': sim, 'mode': mode,
         'git_commit': sh('git rev-parse HEAD') or None,
         'git_dirty': bool(sh('git status --porcelain')) if sh('git rev-parse HEAD') else None,
-        'specs_file': os.path.relpath(S.PATH, ROOT), 'specs_sha256': sha(S.PATH),
+        'spec_file': 'SPEC.md', 'spec_sha256': sha(os.path.join(ROOT, 'SPEC.md')),
+        'spec_commit': sh('git log -1 --format=%H -- SPEC.md') or None,
         'versions': {
             'dakota': (sh(f'{dakota} -v') or '').splitlines()[0:1],
             'ngspice': [l for l in sh('ngspice -v').splitlines() if 'ngspice' in l.lower()][:1],

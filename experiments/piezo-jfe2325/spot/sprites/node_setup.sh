@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare one Sprite (control or worker) for the piezo studies.
+# Prepare one Sprite (control or worker) for the studies.
 # Run from the folder that holds pz-min.tar.xz:
 #     bash node_setup.sh worker
 #     bash node_setup.sh control      (also installs Dakota, see below)

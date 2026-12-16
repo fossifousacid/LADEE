@@ -1,8 +1,0 @@
-{
- "_comment": "Worst-case corners used inside every optimization evaluation. IDSS bounds are the datasheet's -40..125 C limits (175..530 uA); VGS(off) bounds bracket the -1.2..-0.7 V spec; channel 2 is offset by the datasheet's max mismatch (5 % IDSS, 30 mV VGS). Temperature here only moves the diode, resistor and op-amp-noise physics; the IDSS/VTO shift with temperature is already folded into the IDSS bounds.",
- "corners": [
-  {"name": "typ",      "temp": 25,  "process": {"idss1": 385e-6, "idss2": 385e-6, "vto1": -1.10, "vto2": -1.10}},
-  {"name": "hi_idss",  "temp": -40, "process": {"idss1": 530e-6, "idss2": 504e-6, "vto1": -1.20, "vto2": -1.17}},
-  {"name": "lo_idss",  "temp": 85,  "process": {"idss1": 175e-6, "idss2": 184e-6, "vto1": -0.80, "vto2": -0.83}}
- ]
-}

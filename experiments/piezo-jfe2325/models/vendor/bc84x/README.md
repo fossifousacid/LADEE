@@ -1,4 +1,4 @@
-# BC84x vendor SPICE models (for the JFET-BJT cascode what-if)
+# BC84x vendor SPICE models
 
 Fetched 2026-12-16. Parameters transcribed from the vendors' own model files
 (the files themselves could not be downloaded from this machine, only read):

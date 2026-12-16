@@ -2,11 +2,8 @@
 # Run one Dakota study, choosing where the simulations execute.
 #
 #   dakota/run_study.sh <study> <mode> [extra dakota args]
-#     study : mc_process | opt_worstcase | mc_verify   (v1)
-#             v2_topologies | v2_pareto | v2_mc_verify (v2: run with PZ_SIM=v2)
-#             v3_pareto | v3_mc_A..D                  (v3: run with PZ_SIM=v3)
-#             v4_pareto                              (v4: run with PZ_SIM=v4)
-#             v4_casc                                (v4 + cascode choice, seeded)
+#     study : a folder dakota/<study>/ holding <study>.in; set PZ_SIM to
+#             the simulator registered in spot/jobs.py
 #     mode  : local     every evaluation runs ngspice on this machine
 #             spotsim   evaluations go through a job queue to a pretend
 #                       spot fleet on this machine that gets reclaimed at
@@ -33,13 +30,16 @@ mkdir -p "$RUN"; cp "$HERE/$STUDY/$STUDY.in" "$RUN/"
 sed -i "s#\.\./driver\.py#$HERE/driver.py#; s#\.\./\(corners[a-z0-9_]*\.json\)#$HERE/\1#" "$RUN/$STUDY.in"
 cd "$RUN"
 
-# Preflight gate: every spec that applies must have a limit, be measured by
-# this run's simulator, be wired into the Dakota responses and pass its
-# self-test (specs/preflight.py). Nothing launches otherwise.
-python3 "$HERE/../specs/preflight.py" check "$STUDY.in" --sim "${PZ_SIM:-v1}" | tee preflight.txt
+# Preflight gate: nothing launches unless specs/preflight.py (written for
+# the circuit) passes the study: every requirement in SPEC.md that applies
+# is measured by this run's simulator, wired into the Dakota responses with
+# its limit, and its check has been shown to tell a good design from a bad
+# one. Without a gate, nothing runs.
+[ -f "$HERE/../specs/preflight.py" ] || { echo "no specs/preflight.py: write the gate before running a study" >&2; exit 2; }
+python3 "$HERE/../specs/preflight.py" check "$STUDY.in" --sim "${PZ_SIM:?set PZ_SIM}" | tee preflight.txt
 [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "preflight refused the run (see preflight.txt)" >&2; exit 2; }
-# record the commit, seed, spec table and tool versions this run used
-python3 "$HERE/../specs/manifest.py" start "$STUDY.in" "${PZ_SIM:-v1}" "$MODE"
+# record the commit, seed, spec version and tool versions this run used
+python3 "$HERE/../specs/manifest.py" start "$STUDY.in" "$PZ_SIM" "$MODE"
 
 case "$MODE" in
   local) export PZ_DISPATCH=local ;;

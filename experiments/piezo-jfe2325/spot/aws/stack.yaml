@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  Spot worker fleet for Dakota-driven ngspice runs (piezo front end).
+  Spot worker fleet for Dakota-driven ngspice runs .
   An SQS job queue with a dead-letter queue, an S3 bucket for results and
   the code bundle, and an Auto Scaling group of spot instances that runs
   one worker per vCPU. Created at zero instances; scale it with fleet.sh.

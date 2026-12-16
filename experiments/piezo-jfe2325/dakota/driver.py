@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Dakota analysis driver for the piezo front end.
+"""Dakota analysis driver: one evaluation becomes one job.
 
 Dakota calls:   driver.py [--corners corners.json] <params_file> <results_file>
 
 1. Read Dakota's parameters file (variables + which responses it wants).
 2. Turn it into ONE job: a design point plus the corners to run it at.
-     --corners given : design variables only; simulate at every corner in
-                       the file and report worst cases (optimization).
-     no --corners    : the variables themselves describe one process
-                       sample (Monte Carlo); simulate that single corner.
+     --corners given : simulate the design at every corner in the JSON
+                       file ({"corners": [{"name", "temp", "process": {...}}]})
+                       and report worst cases (optimization).
+     no --corners    : the variables are one sample (Monte Carlo): every
+                       variable goes to the simulator, and a variable named
+                       temp sets the temperature.
 3. Run the job through the backend chosen by $PZ_DISPATCH:
      local  run it right here (default)
      dir    put it on a directory queue at $PZ_QUEUE and wait (local
@@ -20,13 +22,17 @@ Dakota calls:   driver.py [--corners corners.json] <params_file> <results_file>
 4. Write Dakota's results file atomically. If the job cannot be finished
    it writes FAIL, and Dakota's failure_capture policy takes over.
 
-Response descriptors are metric names from sim/run_sim.py, optionally
-suffixed _max or _min to take the worst case over corners, e.g.
-noise_in_uVrms_max, vds_margin_min. A neg_ prefix negates the value, so
-Dakota (which minimizes) can maximize it: neg_swing_in_mVrms_max is minus
-the worst corner's swing.
+Response descriptors are metric names the simulator returns, optionally
+suffixed _max or _min to take the worst case over corners, e.g. noise_max,
+margin_min. A neg_ prefix negates the value, so Dakota (which minimizes)
+can maximize it: neg_swing_max is minus the worst corner's swing.
+
+If a sample stops at its first failed requirement (the simulator sets
+fail_check in its metrics), the metrics it never measured are reported as
+NOT_RUN instead of failing the evaluation; evals.jsonl has the full record.
 
 Variable suffixes: _k is x1e3, _p is x1e-12, _log is 10**value.
+$PZ_SIM picks the simulator registered in spot/jobs.py.
 """
 import json, math, os, sys, time, uuid
 
@@ -34,15 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, ROOT)
 from spot import jobs  # noqa: E402
 
-DESIGN_VARS = {'rd', 'vcc', 'rf', 'rg', 'cc', 'rbias', 'cpz', 'rpz', 'kf', 'vtest_pk',
-               # v2 (audio front ends, v2/sim/run_sim2.py)
-               'vs', 'rs1', 'rdc', 'cd', 'gain', 'topo', 'opamp', 'n_jfet', 'thd',
-               # v3 (low-power front end, v3/sim/run_sim3.py)
-               'rb',
-               # v4 (no gate resistor, v4/sim/run_sim4.py)
-               'rb_ret', 'f_cd', 'f_cs', 'f_cg', 'riso', 'startup', 'pz_conn', 'c_cold', 'r_cold', 'swing',
-               'casc', 'vcasc', 'bjt'}
-SIM = os.environ.get('PZ_SIM', 'v1')     # which simulator jobs ask for
+SIM = os.environ.get('PZ_SIM', '')       # which simulator jobs ask for (spot/jobs.py)
 TIMEOUT_S = float(os.environ.get('PZ_JOB_TIMEOUT_S', '600'))
 
 
@@ -64,19 +62,9 @@ def read_params(path):
 
 
 def sample_to_corner(v):
-    """Monte Carlo: build channel 1/2 parameters from sampled ones."""
-    proc = {}
-    if 'idss' in v:
-        d = v.get('d_idss', 0.0)
-        proc['idss1'] = v['idss'] * (1 + d / 2)
-        proc['idss2'] = v['idss'] * (1 - d / 2)
-    if 'vto' in v:
-        d = v.get('d_vto', 0.0)
-        proc['vto1'] = v['vto'] + d / 2
-        proc['vto2'] = v['vto'] - d / 2
-    if 'kf' in v:
-        proc['kf'] = v['kf']
-    return {'name': 'sample', 'temp': v.get('temp', 25.0), 'process': proc}
+    """Monte Carlo: the sampled variables are passed to the simulator with
+    the design; only the temperature is taken out."""
+    return {'name': 'sample', 'temp': v.get('temp', 25.0), 'process': {}}
 
 
 def backend():
@@ -115,15 +103,14 @@ def run_job(job):
     return None
 
 
-NOT_RUN = -1.0   # v4stab: a check the sample never reached (it stopped at an earlier spec failure)
+NOT_RUN = -1.0   # a check the sample never reached (it stopped at an earlier failure)
 
 
 def aggregate(result, wanted):
     per = [c['metrics'] for c in result['corners']]
-    if SIM in ('v4stab', 'v4full'):
-        # Monte Carlo stability: the sample stops at its first spec failure
-        # (fail_check in its metrics), so report what was measured and mark
-        # the rest as not run. The full record is in evals.jsonl.
+    if len(per) == 1 and per[0].get('fail_check'):
+        # the sample stopped at its first failed requirement: report what was
+        # measured and mark the rest as not run
         def val(m, k):
             v = m.get(k)
             return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else NOT_RUN
@@ -156,20 +143,18 @@ def main():
         args = args[2:]
     pfile, rfile = args
     var, asv, meta = read_params(pfile)
-    # kilo-ohm (rd_k) and picofarad (cc_p) design variables keep the
-    # optimizer's steps on similar scales; convert them back here
+    # scaled variables keep the optimizer's steps on similar scales:
+    # _k (x1e3), _p (x1e-12) and _log (10**value) are converted back here
     design = {}
     for k, v in var.items():
-        if k.endswith('_k') and k[:-2] in DESIGN_VARS:
+        if k.endswith('_k'):
             design[k[:-2]] = v * 1e3
-        elif k.endswith('_p') and k[:-2] in DESIGN_VARS:
+        elif k.endswith('_p'):
             design[k[:-2]] = v * 1e-12
-        elif k.endswith('_log') and k[:-4] in DESIGN_VARS:
+        elif k.endswith('_log'):
             design[k[:-4]] = 10 ** v
-        elif k in DESIGN_VARS:
+        elif not (corners is None and k == 'temp'):
             design[k] = v
-        elif k.startswith(('par_', 'tol_', 'fix_')):
-            design[k] = v               # board parasitics and part tolerances (v4stab)
     job = {'id': f"ev{str(meta.get('eval_id', '0')).replace(':', '_')}-{uuid.uuid4().hex[:8]}",
            'sim': SIM, 'design': design,
            'corners': corners if corners else [sample_to_corner(var)]}
@@ -182,7 +167,7 @@ def main():
     try:
         vals = aggregate(result, [t for _, t in asv]) if result else None
     except KeyError:
-        vals = None                        # e.g. the start-up run didn't converge
+        vals = None                        # a metric missing: the evaluation failed
     tmp = rfile + '.tmp'
     with open(tmp, 'w') as f:
         if vals is None:

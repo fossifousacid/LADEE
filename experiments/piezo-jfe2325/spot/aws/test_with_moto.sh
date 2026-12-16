@@ -12,6 +12,8 @@ PY=${PY:-python3}
 T=$(mktemp -d); cd "$T"; echo "work dir $T"
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
 export AWS_ENDPOINT_URL=http://127.0.0.1:5055 PZ_VISIBILITY_S=3 PZ_IMDS=http://127.0.0.1:9
+export PZ_SIM=selftest   # spot/jobs.py's stand-in simulator: no circuit needed
+echo '{"corners": [{"name": "cold", "temp": -40}, {"name": "hot", "temp": 70}]}' > corners.json
 "$PY" -m moto.server -p 5055 > moto.log 2>&1 & MOTO=$!
 pids=()
 trap 'kill $MOTO ${pids[@]:-} 2>/dev/null || true' EXIT
@@ -32,11 +34,11 @@ for w in 1 2 3; do
 done
 for i in $(seq 12); do
   printf '%s\n' "                                          3 variables" \
-    "  $(echo "1.5 + 0.25*$i" | bc) rd_k" "  3.3 vcc" "  2.2 rg_k" \
+    "  $(echo "1.5 + 0.25*$i" | bc) a_k" "  3.3 b" "  2.2 c" \
     "                                          2 functions" \
-    "  1 ASV_1:noise_in_uVrms_max" "  1 ASV_2:vds_margin_min" \
+    "  1 ASV_1:y_max" "  1 ASV_2:z_min" \
     "  0 derivative_variables" "  0 analysis_components" "  1:$i eval_id" > p$i.in
-  PZ_DISPATCH=sqs "$PY" "$ROOT/dakota/driver.py" --corners "$ROOT/dakota/corners.json" p$i.in r$i.out &
+  PZ_DISPATCH=sqs "$PY" "$ROOT/dakota/driver.py" --corners corners.json p$i.in r$i.out &
 done
 sleep 1.5; kill -9 ${pids[0]}; echo "killed worker 1 without warning"
 touch NOTICE2; echo "sent an interruption notice to worker 2"
@@ -51,7 +53,7 @@ print(dict(collections.Counter(r['result']['attempts'] for r in rs)))"
 mv evals.jsonl evals_sqs.jsonl
 fail=0
 for i in $(seq 12); do
-  PZ_DISPATCH=local "$PY" "$ROOT/dakota/driver.py" --corners "$ROOT/dakota/corners.json" p$i.in l$i.out
+  PZ_DISPATCH=local "$PY" "$ROOT/dakota/driver.py" --corners corners.json p$i.in l$i.out
   cmp -s r$i.out l$i.out || { echo "MISMATCH eval $i"; fail=1; }
 done
 [ $fail = 0 ] && echo "PASS: all 12 SQS evaluations match a direct local run" || exit 1
