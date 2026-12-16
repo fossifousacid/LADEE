@@ -31,13 +31,16 @@ If a sample stops at its first failed requirement (the simulator sets
 fail_check in its metrics), the metrics it never measured are reported as
 NOT_RUN instead of failing the evaluation; evals.jsonl has the full record.
 
-Variable suffixes: _k is x1e3, _p is x1e-12, _log is 10**value.
+Variable suffixes: _k is x1e3, _p is x1e-12, _log is 10**value; <part>_ratio
+sets <part> = nearest buildable value to ratio x its base part (RATIOS in
+make_studies.py).
 $PZ_SIM picks the simulator registered in spot/jobs.py.
 """
 import json, math, os, sys, time, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from spot import jobs  # noqa: E402
 
 SIM = os.environ.get('PZ_SIM', '')       # which simulator jobs ask for (spot/jobs.py)
@@ -155,6 +158,15 @@ def main():
             design[k[:-4]] = 10 ** v
         elif not (corners is None and k == 'temp'):
             design[k] = v
+    # ratio variables (make_studies.RATIOS): rf follows rs and rx follows ry
+    # through a ratio, then snaps to the nearest buildable value, so the
+    # search spends its runs near the 20 dB gain and a sane drain rail
+    import make_studies as _ms
+    for name, (base, series_vals, _doc) in _ms.RATIOS.items():
+        r = design.pop(name + '_ratio', None)
+        if r is not None:
+            target = r * design[base]
+            design[name] = min(series_vals, key=lambda x: abs(x - target))
     job = {'id': f"ev{str(meta.get('eval_id', '0')).replace(':', '_')}-{uuid.uuid4().hex[:8]}",
            'sim': SIM, 'design': design,
            'corners': corners if corners else [sample_to_corner(var)]}

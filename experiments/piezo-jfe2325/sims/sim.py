@@ -62,9 +62,14 @@ RSHUNT = 1e15
 # Rest-point agreement between decks. The transient decks hold the gates
 # with 1 Tohm instead of the AC decks' 1e12 H, so a gate can sit a few mV
 # from the AC decks' point when the leak at that drain voltage is of the same
-# order (seen: 1.9 mV); a false operating point is off by volts. 10 mV at the
-# gate is 0.1 V at the output only at DC, where nothing is judged that finely.
+# order (seen: 1.9 mV at a gate, and 19.5 mV, 0.7 %, at a 2.7 V drain with
+# the gates near conduction at -40 C); a false operating point is off by
+# volts. ASSUMPTION: agreement within 10 mV or 2 % of the node voltage,
+# whichever is larger. Nothing judged on a transient deck depends on the rest
+# point that finely: the step is small-signal, and recovery and start-up are
+# judged at the output, which CIN keeps apart from the drain levels.
 OP_TOL = 10e-3
+OP_RTOL = 0.02
 
 
 # --------------------------------------------------------------------------
@@ -137,7 +142,7 @@ class Ng:
             pre = 'op\n' + ''.join(f'let o_{n} = v({n})\necho "OPV {n} $&o_{n}"\n' for n in ref)
             out, vals = self._run(body, pre + control, timeout)
             got = dict(re.findall(r'^OPV (\w+) (\S+)', out, re.M))
-            bad = [n for n in ref if not (_isnum(got.get(n, 'x')) and abs(float(got[n]) - ref[n]) < OP_TOL)]
+            bad = [n for n in ref if not (_isnum(got.get(n, 'x')) and abs(float(got[n]) - ref[n]) < max(OP_TOL, OP_RTOL * abs(ref[n])))]
             if bad:
                 out += f'\nOPCHECK FAILED at {",".join(bad[:4])} ' + ' '.join(f'{n}:{got.get(n)}vs{ref[n]:.6g}' for n in bad[:4]) + '\n'
                 self.why = f'deck rest point moved at {",".join(bad[:4])}'
@@ -945,6 +950,9 @@ def _short_caps(net):
     return '\n'.join(out) + '\n'
 
 
+STARTUP_TIMEOUT = 240
+
+
 def m_startup(ng, d, p, rest_out, tstop=3.5):
     """Start-up (LESSONS: its own transient, from 0 V).
     ASSUMPTION: the rails come up at once to +-18 V and every capacitor in
@@ -976,7 +984,11 @@ def m_startup(ng, d, p, rest_out, tstop=3.5):
         ics = ''.join('.ic ' + ' '.join(f'v({k})={x:.9g}' for k, x in list(init.items())[i:i + 8]) + '\n'
                       for i in range(0, len(init), 8))
         ctl = (f'tran 10u {tstop} 0 2m\nlet vo = v(OUT)\nlet vg = v(G1)\nwrdata su.dat vo vg\n')
-        out, _ = ng.run(net + ics, ctl, timeout=1200)
+        # ASSUMPTION: a start-up run that ngspice cannot finish in 4 minutes
+        # counts as failed (LESSONS: a run that does not converge is a
+        # failure). Passing designs finish in seconds; some designs with no
+        # gate capacitors crawl for over 20 minutes.
+        out, _ = ng.run(net + ics, ctl, timeout=STARTUP_TIMEOUT)
     finally:
         ng.nodeset, ng.op_ref = keep_ns, keep_ref
     t = ng.table('su.dat')

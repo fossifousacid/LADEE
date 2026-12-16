@@ -38,9 +38,11 @@ def series(base, lo, hi):
 
 VARS = [  # name, values, what it is
     ('rs', series(E96, 22, 220), 'JFET source resistors (0.1 % thin film)'),
-    ('rf', series(E96, 300, 4700), 'feedback resistors to the sources (0.1 % thin film)'),
+    ('rf_ratio', [round(10 * x, 1) for x in E96 if 1.69 <= x <= 2.22],
+     'rf / rs target; rf = nearest E96 value (sets the gain, about rf / 2 rs)'),
     ('rd', series(E96, 1000, 4700), 'drain resistors (0.1 % thin film)'),
-    ('rx', series(E24, 1000, 10000), 'drain rail divider, top'),
+    ('rx_ratio', [x / 2 for x in E24 if 1.0 <= x <= 4.3],
+     'rx / ry target; rx = nearest E24 value (drain rail about 18 V / (1 + ratio))'),
     ('ry', series(E24, 1000, 10000), 'drain rail divider, bottom'),
     ('rt', series(E12, 220e3, 4.7e6), 'tail resistor to -18 V'),
     ('cin', series(E6, 22e-9, 1e-6), 'drain to op-amp coupling (film)'),
@@ -52,6 +54,10 @@ VARS = [  # name, values, what it is
     ('cx', [10e-6, 22e-6, 47e-6], 'drain rail decoupling (electrolytic)'),
     ('cb', [0.0] + series(E12, 1e-12, 10e-12), 'inverter feedback capacitor (C0G), 0 = none'),
 ]
+# derived parts: name -> (base part, buildable values, what); driver.py
+# turns <name>_ratio back into a part value
+RATIOS = {'rf': ('rs', series(E96, 300, 4700), 'feedback resistors'),
+          'rx': ('ry', series(E24, 1000, 10000), 'drain rail divider, top')}
 SEEDS = [  # hand-checked starting designs
     dict(rs=47, rf=887, rd=2210, rx=3300, ry=2200, rt=1e6, cin=100e-9, rz=1e6, cc=47e-12, ri=2210, riso=100,
          cg=47e-12, cx=47e-6, cb=0.0),
@@ -77,12 +83,21 @@ def snap(name, v):
     return min(vals, key=lambda x: abs(x - v))
 
 
+def as_vars(design):
+    """A part-value design in the study's variables (ratios for RATIOS parts)."""
+    d = dict(design)
+    for name, (base, _vals, _doc) in RATIOS.items():
+        d[name + '_ratio'] = d.pop(name) / d[base]
+    return d
+
+
 def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt'):
     d = os.path.join(HERE, out)
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, 'seeds.dat'), 'w') as f:
         for s in SEEDS:
-            f.write(' '.join(f'{snap(n, s[n]):.6g}' for n, _, _ in VARS) + '\n')
+            sv = as_vars(s)
+            f.write(' '.join(f'{snap(n, sv[n]):.6g}' for n, _, _ in VARS) + '\n')
     fmt = lambda xs: ' '.join(f'{x:.6g}' for x in xs)
     lines = [
         f'# written by dakota/make_studies.py: MOGA over buildable values, every',
@@ -105,7 +120,7 @@ def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt'):
         f'      elements_per_variable = {" ".join(str(len(v)) for _, v, _ in VARS)}',
         '      elements = ' + '\n        '.join(fmt(v) for _, v, _ in VARS),
         "      descriptors = " + ' '.join(f"'{n}'" for n, _, _ in VARS),
-        '      initial_point = ' + fmt(snap(n, SEEDS[0][n]) for n, _, _ in VARS),
+        '      initial_point = ' + fmt(snap(n, as_vars(SEEDS[0])[n]) for n, _, _ in VARS),
         'interface',
         '  fork',
         "    analysis_driver = 'python3 ../driver.py --corners ../corners_opt.json'",
