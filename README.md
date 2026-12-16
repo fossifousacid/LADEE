@@ -13,10 +13,14 @@ Every way the tools have been used in the piezo experiment, and the current pipe
 
 ## The rule every study follows
 
-Each experiment keeps one spec table (`specs/specs.json`): every requirement,
-its limit, where the limit came from (the user, or an assumption awaiting the
-user), the simulation that measures it, and whether it applies at nominal, in
-optimization and in Monte Carlo.
+Each experiment's spec is a short plain-English `SPEC.md`, with process
+lessons in `LESSONS.md`. The code that meets it is disposable: the aim is that
+a fresh session can rebuild it from those two files and the general tooling.
+
+Inside the current attempt, the gate's own table (`specs/specs.json`) lists
+every requirement, its limit, where the limit came from, the simulation that
+measures it, and whether it applies at nominal, in optimization and in Monte
+Carlo.
 
 `specs/preflight.py check <study.in>` runs before Dakota, from `dakota/run_study.sh`,
 and **refuses the run** if any spec that applies:

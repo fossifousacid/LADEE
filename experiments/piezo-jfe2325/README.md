@@ -1,5 +1,23 @@
 # Piezo front end on TI JFE2325 (LADEE experiment 1)
 
+**The spec is [`SPEC.md`](SPEC.md).** It's written in plain English, and
+it's the one file meant to last. Everything specific to this circuit
+(netlists, sims, Dakota studies, analysis) is one attempt at meeting it,
+and could be wiped and rebuilt from `SPEC.md`, [`LESSONS.md`](LESSONS.md)
+and the general tools below. Nothing has been wiped yet.
+
+| Kept: general tooling | Disposable: this attempt |
+|---|---|
+| `scripts/setup_models.py` (fetches and checksums the part models), `models/vendor/`, `models/user/` | `circuit/`, `sim/`, `schematic/`, `v1`..`v4/` |
+| `dakota/run_study.sh`, the generic parts of `dakota/driver.py` (parameters in, results out, failure capture) | `dakota/<study>/` decks, `dakota/corners*.json`, the circuit-specific metric code in `driver.py` |
+| `spot/` queue, broker, workers and fleets (`queue_*.py`, `worker.py`, `local_fleet.py`, `fly/`, `aws/`, `sprites/` setup, broker and worker scripts) | `spot/jobs.py` (which sim to run), `spot/sprites/run_mc.sh`, `spot/sprites/summarize.py`, `spot/sprites/verify*` |
+| `specs/manifest.py` (records commit, seed and tool versions per run), the gate idea in `specs/preflight.py` | `specs/specs.json` and the self-test cases in `specs/preflight.py`, which are this attempt's reading of `SPEC.md` |
+| `scripts/check_netlist_match.py` (schematic against simulated netlist) | |
+
+`results/` and `docs/results/` are records of this attempt, kept for
+comparing a rebuild against.
+
+
 **Current state (v4, 2026-12-16).** Four designs from the Dakota Pareto front,
 A to D, are drawn in `v4/schematic/design_{A,B,C,D}.pdf` (all four in
 `designs_A-D.pdf`) with the Monte Carlo summary in `v4/schematic/mc_summary.md`.
@@ -13,7 +31,7 @@ Every way Dakota, ngspice, the pretend spot fleet and the Sprites have been used
 
 | File | What it does |
 |---|---|
-| `specs/specs.json` | Every requirement: limit, source (`user` with the user's words, or `assumed`), metric, which sim measures it, where it applies, and a known-good and known-bad case. |
+| `specs/specs.json` | This attempt's gate table. It predates the settled `SPEC.md` (new corners, resistor tolerances and limits) and hasn't been updated to match: limit, source (`user` with the user's words, or `assumed`), metric, which sim measures it, where it applies, and a known-good and known-bad case. |
 | `specs/preflight.py check <study.in> --sim <sim>` | Refuses the study unless every applicable spec has a limit, is measured, is wired into Dakota, and passes its self-test. Called by `dakota/run_study.sh`. |
 | `specs/preflight.py selftest` | Runs each spec's known-good and known-bad case through the real sims. |
 | `specs/preflight.py report <study.in> <rundir>` | Coverage after a run: checked / pass / fail / no limit / not reached per spec. |
