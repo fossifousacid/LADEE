@@ -83,7 +83,14 @@ DEFAULTS = dict(
     idss1=r2.IDSS_NOM, idss2=r2.IDSS_NOM, vto1=r2.VTO_NOM, vto2=r2.VTO_NOM,
     v_nom_rms=0.05, v_max_rms=0.30,
     thd=1,
+    thd_sweep=1,        # 1: THD at THD_SWEEP_VRMS (specs.json conditions.thd_levels); 0: the old 50 / 300 mV points
 )
+
+# THD sweep: input rms at the piezo, 10 mV to 10 V, 5 points per decade (the user's choice, 2026-12-16).
+THD_SWEEP_VRMS = [round(10 ** (-2 + i / 5), 4) for i in range(16)]
+THD_SWEEP_F0 = 1e3
+THD_PLAY_MAX_VRMS = 0.1      # top of the playing-level range the 0.01 % limit covers
+CLIP_THD_PCT = 1.0           # clip onset: the lowest sweep level whose THD exceeds this
 
 
 def derive(p):
@@ -343,10 +350,15 @@ def _run(p, temp_c, work, timeout):
         # Report the operating-point failure itself (how far out of saturation,
         # how far off in gain) so the optimizer sees by how much it missed,
         # and mark the skipped transient checks as failed.
-        for k in ('thd_nom_pct', 'thd_max_pct', 'thd_swing_pct'):
+        for k in (('thd_play_pct', 'thd_hi_max_pct') if p['thd_sweep'] >= 0.5 else
+                  ('thd_nom_pct', 'thd_max_pct', 'thd_swing_pct')):
             m[k] = 99.0
+        if p['thd_sweep'] >= 0.5:
+            m['clip_onset_vrms'] = 0.0
         m['start_settle_s'] = 99.0
-    if p['thd'] >= 0.5 and not hopeless:
+    if p['thd'] >= 0.5 and p['thd_sweep'] >= 0.5 and not hopeless:
+        m.update(thd_sweep(p, work, temp_c))
+    elif p['thd'] >= 0.5 and not hopeless:
         for tag, lvl, f0 in r2.THD_RUNS:
             v = thd_at(p, work, temp_c, p[lvl], f0, tag)
             if v:
@@ -373,7 +385,8 @@ def _run(p, temp_c, work, timeout):
     need = ['gain_db', 'noise_in_uVrms', 'vds_margin', 'power_mW', 'flat_db', 'low60_db', 'peak_db', 'hum_in_uV',
             'swing_in_mVrms'] + (['start_settle_s'] if p['startup'] >= 0.5 else [])
     if p['thd'] >= 0.5:
-        need += ['thd_nom_pct', 'thd_max_pct', 'thd_swing_pct']
+        need += (['thd_play_pct', 'thd_hi_max_pct', 'clip_onset_vrms'] if p['thd_sweep'] >= 0.5 else
+                 ['thd_nom_pct', 'thd_max_pct', 'thd_swing_pct'])
     m['ok'] = rc == 0 and all(k in m and math.isfinite(m[k]) for k in need)
     return m
 
@@ -426,6 +439,27 @@ wrdata {work}/start.txt v(out)
     res['start_rail_s'] = float((t[1] - t[0]) * np.sum(np.abs(y) > p['vs'] - 1.0))
     res['start_end_v'] = float(y[-1])
     return res
+
+
+def thd_sweep(p, work, temp_c):
+    """THD at every sweep level, clipping levels included (the user wants
+    to see where it clips). Returns the per-level list and three summaries:
+      thd_play_pct     worst THD from 10 mV to 100 mV rms in (the 0.01 % spec)
+      thd_hi_max_pct   worst THD above 100 mV and below the clip onset (recorded, no limit)
+      clip_onset_vrms  lowest level with THD > 1 %; 99 if none clips in the sweep"""
+    rows = []
+    for i, v in enumerate(THD_SWEEP_VRMS):
+        r = thd_at(p, work, temp_c, v, THD_SWEEP_F0, f'thd_s{i:02d}')
+        rows.append([v, r[0] if r else None, r[1] if r else None])
+    out = {'thd_sweep': rows}
+    lo = [t for v, t, _ in rows if v <= THD_PLAY_MAX_VRMS * 1.001]
+    hi = [t for v, t, _ in rows if v > THD_PLAY_MAX_VRMS * 1.001]
+    if lo and all(t is not None for t in lo):
+        out['thd_play_pct'] = max(lo)
+    out['clip_onset_vrms'] = clip = next((v for v, t, _ in rows if t is None or t > CLIP_THD_PCT), 99.0)
+    clean_hi = [t for v, t, _ in rows if THD_PLAY_MAX_VRMS * 1.001 < v < clip]
+    out['thd_hi_max_pct'] = max(clean_hi) if clean_hi else 100.0   # none clean above 100 mV: counts as 100 %
+    return out
 
 
 def thd_at(p, work, temp_c, vrms, f0, tag, timeout=TRAN_TIMEOUT):

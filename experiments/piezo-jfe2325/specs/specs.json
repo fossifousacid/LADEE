@@ -106,67 +106,13 @@
    "note": "the DC-coupled feedback keeps the response flat even with a small CD; f_cd only matters above ~1 kHz"
   },
   {
-   "id": "thd_nom",
-   "what": "THD at the normal level (50 mV rms in, 1 kHz)",
-   "metric": "thd_nom_pct",
+   "id": "thd_play",
+   "what": "THD at playing levels, 10 mV to 100 mV rms in (worst of the first 6 sweep levels)",
+   "metric": "thd_play_pct",
    "sense": "max",
    "unit": "%",
    "limit": 0.01,
-   "source": "user: \"should operate at or under 0.01%\"",
-   "proposed": null,
-   "sims": [
-    "perf"
-   ],
-   "applies": {
-    "nominal": true,
-    "optimization": true,
-    "mc": true
-   },
-   "cases": {
-    "good": "A",
-    "bad": {
-     "v_nom_rms": 2.0
-    },
-    "min_gap": 0.01
-   },
-   "note": "test levels: see conditions.thd_levels (replaces the 50 mV / 300 mV points I had assumed)",
-   "condition": "thd_levels"
-  },
-  {
-   "id": "thd_max",
-   "what": "THD worst case (300 mV rms in, 1 kHz and 10 kHz)",
-   "metric": "thd_max_pct",
-   "sense": "max",
-   "unit": "%",
-   "limit": 0.1,
-   "source": "user: \"thd has gotta stay under 0.1%\"",
-   "proposed": null,
-   "sims": [
-    "perf"
-   ],
-   "applies": {
-    "nominal": true,
-    "optimization": true,
-    "mc": true
-   },
-   "cases": {
-    "good": "A",
-    "bad": {
-     "v_max_rms": 3.0
-    },
-    "min_gap": 0.1
-   },
-   "note": "test levels: see conditions.thd_levels (replaces the 50 mV / 300 mV points I had assumed)",
-   "condition": "thd_levels"
-  },
-  {
-   "id": "thd_swing",
-   "what": "THD at 90 % of the reported max swing, 10 kHz",
-   "metric": "thd_swing_pct",
-   "sense": "max",
-   "unit": "%",
-   "limit": 0.1,
-   "source": "user: \"thd has gotta stay under 0.1%\" (applied at the max swing)",
+   "source": "user: \"should operate at or under 0.01%\"; the 100 mV top of the range is Claude's estimate of typical piezo pickup playing level, which the user accepted (\"10 or 100 mV ish\", 2026-12-16)",
    "proposed": null,
    "sims": [
     "perf"
@@ -181,10 +127,66 @@
     "bad": {
      "vcasc": 2.2
     },
-    "min_gap": 0.05
+    "min_gap": 0.005
    },
-   "note": "test levels: see conditions.thd_levels (replaces the 50 mV / 300 mV points I had assumed)",
+   "note": "not a measured playing level: an estimate, to revisit if real pickup levels are known",
    "condition": "thd_levels"
+  },
+  {
+   "id": "thd_hi",
+   "what": "worst THD above 100 mV rms in, below clip onset",
+   "metric": "thd_hi_max_pct",
+   "sense": "max",
+   "unit": "%",
+   "limit": null,
+   "record_only": true,
+   "source": "user: \"I dont care about 0.1% limit\" (2026-12-16); recorded, no limit",
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "condition": "thd_levels",
+   "cases": {
+    "good": "A",
+    "bad": {
+     "vcasc": 2.2
+    },
+    "min_gap": 0.005
+   },
+   "note": "every level's THD is kept in evals.jsonl (thd_sweep)"
+  },
+  {
+   "id": "clip_onset",
+   "what": "lowest sweep level (input rms) where THD passes 1 %",
+   "metric": "clip_onset_vrms",
+   "sense": "min",
+   "unit": "V",
+   "limit": null,
+   "record_only": true,
+   "source": "user: \"clipping is dandy and important to know about anyway\"; recorded, no limit",
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "condition": "thd_levels",
+   "cases": {
+    "good": "A",
+    "bad": {
+     "vcasc": 2.2
+    },
+    "min_gap": 0.5
+   },
+   "note": "99 means nothing clipped up to 10 V"
   },
   {
    "id": "noise",
@@ -658,8 +660,8 @@
  ],
  "conditions": {
   "thd_levels": {
-   "what": "THD is measured at a log sweep of 16 sine levels, 10 mV to 10 V rms, 5 points per decade, at 1 kHz",
-   "source": "user: \"logarithmic sampling ... start at 10 mV end at like 10V\", \"5 points/decade\" (2026-12-16)",
+   "what": "THD at 1 kHz at a log sweep of 16 sine levels, input rms at the piezo, 10 mV to 10 V, 5 points per decade; levels that clip are kept",
+   "source": "user: \"logarithmic sampling ... start at 10 mV end at like 10V\", \"5 points/decade\", \"input. clipping is dandy and important to know about anyway\" (2026-12-16)",
    "levels_vrms": [
     0.01,
     0.01585,
@@ -678,9 +680,10 @@
     6.31,
     10.0
    ],
-   "pending": [
-    "are the levels input rms (at the piezo) or output rms?",
-    "which levels does the 0.01 % limit apply to, and which the 0.1 % limit?"
+   "pending": [],
+   "assumed": [
+    "1 kHz test frequency (Claude)",
+    "clip onset = lowest level with THD above 1 % (Claude)"
    ]
   }
  }

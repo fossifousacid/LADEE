@@ -47,9 +47,9 @@ interface
     results_file    = 'results.out'
     file_tag
   asynchronous evaluation_concurrency = 6
-  failure_capture recover = -1 -1 -1 -1e+06 1e+06 1e+06 1e+06 1e+06 1e+06 -1e+06 -1e+06 1e+06 -1e+06 1e+06 1e+06 -1e+06 -1e+06 -1e+06 1e+06 1e+06 1e+06 1e+06 1e+06 1e+06 0 0 9999 1e+06 99
+  failure_capture recover = -1 -1 -1 -1e+06 1e+06 1e+06 -1e+06 1e+06 1e+06 -1e+06 -1e+06 1e+06 -1e+06 1e+06 1e+06 -1e+06 -1e+06 -1e+06 1e+06 1e+06 1e+06 1e+06 1e+06 1e+06 0 0 9999 1e+06 99
 responses
   response_functions = 29
-    descriptors 'vs' 'rg_count' 'pz_conn_ok' 'low60_db' 'thd_nom_pct' 'thd_max_pct' 'thd_swing_pct' 'noise_in_uVrms' 'power_mW' 'gain_db' 'flat_db' 'peak_db' 'swing_in_mVrms' 'hum_in_uV' 'c_max_uF' 'vds_margin' 'pm_min_deg' 'gm_db' 'cl_lf_peak_db' 'kick_decay_max' 'step_overshoot_pct' 'clip_hf_v' 'recover_s' 'start_settle_s' 'pm_main_deg' 'pm_tv_main_deg' 'clip_iout_ma' 'clip_stuck_us' 'start_hf_v'
+    descriptors 'vs' 'rg_count' 'pz_conn_ok' 'low60_db' 'thd_play_pct' 'thd_hi_max_pct' 'clip_onset_vrms' 'noise_in_uVrms' 'power_mW' 'gain_db' 'flat_db' 'peak_db' 'swing_in_mVrms' 'hum_in_uV' 'c_max_uF' 'vds_margin' 'pm_min_deg' 'gm_db' 'cl_lf_peak_db' 'kick_decay_max' 'step_overshoot_pct' 'clip_hf_v' 'recover_s' 'start_settle_s' 'pm_main_deg' 'pm_tv_main_deg' 'clip_iout_ma' 'clip_stuck_us' 'start_hf_v'
   no_gradients
   no_hessians

@@ -1,4 +1,4 @@
-self-test: simulating 20 case(s) (sim code f1d66b8f0ee5c793)
+self-test: simulating 18 case(s) (sim code 80636e2f85969cc5)
 
 == SELF-TEST (known-good must pass, known-bad must fail) ==
   spec            self-test  detail
@@ -7,9 +7,9 @@ self-test: simulating 20 case(s) (sim code f1d66b8f0ee5c793)
   no_rg           ok         good 0 passes, bad 1 fails
   not_ground_ref  ok         good 1 passes, bad 0 fails
   low60           ok         good -0.0017 passes, bad -4.875 fails
-  thd_nom         ok         good 0.0007665 passes, bad 15.14 fails
-  thd_max         ok         good 0.008778 passes, bad 22.92 fails
-  thd_swing       ok         good 0.03161 passes, bad 100 fails
+  thd_play        ok         good 0.001534 passes, bad 0.03577 fails
+  thd_hi          ok         sim detects it: good 0.01683, bad 0.6566 (no limit to judge)
+  clip_onset      ok         sim detects it: good 1.585, bad 0.2512 (no limit to judge)
   noise           ok         sim detects it: good 0.5852, bad 1.38 (no limit to judge)
   power           ok         sim detects it: good 41.51, bad 689.5 (no limit to judge)
   gain_lo         ok         sim detects it: good 19.66, bad 13.77 (no limit to judge)

@@ -235,7 +235,7 @@ def check(study, sim, run_selftest=True):
         met = sp['metric']
         objective = st['kind'] == 'optimization' and any(
             o in (met + '_max', met + '_min', 'neg_' + met + '_max', 'neg_' + met + '_min', met) for o in st['objectives'])
-        if sp['limit'] is None and not objective:
+        if sp['limit'] is None and not objective and not sp.get('record_only'):
             why.append('no limit from you')
         cond = CONDITIONS.get(sp.get('condition'), {})
         if cond.get('pending'):
@@ -257,7 +257,9 @@ def check(study, sim, run_selftest=True):
         ok, stxt = st_res.get(sp['id'], (None, 'not run'))
         if run_selftest and not ok:
             why.append('self-test: ' + stxt)
-        status = 'BLOCKED: ' + '; '.join(why) if why else ('EXPLORED: objective, no limit yet' if objective and sp['limit'] is None else 'CHECKED')
+        status = ('BLOCKED: ' + '; '.join(why) if why else
+                  'RECORDED: no limit, by your choice' if sp.get('record_only') else
+                  'EXPLORED: objective, no limit yet' if objective and sp['limit'] is None else 'CHECKED')
         if why:
             blocked.append(sp['id'])
         rows.append((sp['id'], sp['metric'], fmt_lim(sp), 'yes' if measured else 'NO', rtxt if inres else 'NO',
