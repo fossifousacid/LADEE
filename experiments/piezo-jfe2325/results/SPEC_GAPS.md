@@ -79,7 +79,7 @@ change the results come first.
 23. **Rest-point check.** Every deck re-solves the rest point and must agree with the AC
     decks within 10 mV or 2 % of the node voltage; a disagreement fails the design.
 24. **Run limits.** A run that does not finish counts as a failure. Start-up runs are cut
-    at 60 s, recovery runs at 120 s and THD runs at 90 s; passing designs finish them in
-    seconds.
+    at 60 s, recovery runs at 120 s, THD runs at 90 s and every other run at 120 s;
+    passing designs finish them in seconds.
 25. **Tools.** ngspice 42 (KLU), Dakota 6.16 (MOGA, seed 4242; LHS, seed 777), Python 3 with
     numpy and scipy.

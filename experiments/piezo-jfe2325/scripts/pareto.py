@@ -31,6 +31,8 @@ def read_bounds(infile):
 
 
 def parts(row):
+    if 'design' in row:                  # read from evals.jsonl: part values already
+        return dict(row['design'])
     d = {n: row[n] for n, _, _ in ms.VARS}
     for name, (base, vals, _doc) in ms.RATIOS.items():
         r = d.pop(name + '_ratio')
@@ -54,6 +56,27 @@ def load(run):
     return rows
 
 
+def load_jsonl(run):
+    """Rows from the driver's own record, scored with the driver's own
+    aggregate(): for a run stopped before Dakota wrote its table."""
+    import driver
+    names = list(OBJ_SENSE) + [c for c, _, _ in ms.CON]
+    rows = []
+    for l in open(os.path.join(run, 'evals.jsonl')):
+        e = json.loads(l)
+        try:
+            vals = driver.aggregate(e['result'], names) if e.get('result') else None
+        except KeyError:
+            vals = None
+        if vals is None:
+            continue                     # a failed evaluation is not feasible
+        r = dict(zip(names, vals))
+        r['eval_id'] = float(e['eval'])
+        r['design'] = e['design']
+        rows.append(r)
+    return rows
+
+
 def frontier(feas):
     keys = list(OBJ_SENSE)
     out = []
@@ -74,11 +97,14 @@ def main():
     out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else os.path.join(ROOT, 'results', 'pareto')
     bounds = read_bounds(os.path.join(run, 'moga_opt.in'))
     rows = load(run)
+    source = 'moga_opt.dat'
+    if not rows:
+        rows, source = load_jsonl(run), 'evals.jsonl'
     feas = []
     seen = set()
     for r in rows:
         if all(lo <= r[n] <= hi for n, (lo, hi) in bounds.items()):
-            key = tuple(r[n] for n, _, _ in ms.VARS)
+            key = tuple(sorted(parts(r).items()))
             if key in seen:      # the GA can evaluate a design twice; keep one
                 continue
             seen.add(key)
@@ -92,7 +118,7 @@ def main():
                      'constraints': {n: r[n] for n in bounds}})
     recs.sort(key=lambda x: (not x['pareto'], x['noise_uv']))
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    json.dump({'run': os.path.relpath(run, ROOT), 'evaluations': len(rows), 'feasible': len(feas),
+    json.dump({'run': os.path.relpath(run, ROOT), 'source': source, 'evaluations': len(rows), 'feasible': len(feas),
                'pareto': sum(flags), 'note': 'objectives and constraints are worst cases over corners_opt.json',
                'designs': recs}, open(out + '.json', 'w'), indent=1)
     print(f'{len(rows)} evaluations, {len(feas)} feasible, {sum(flags)} on the frontier -> {out}.json')
@@ -127,19 +153,20 @@ def plot(recs, path, marks=()):
             ax.set_yscale('log')
         ax.set_xlabel(lab[x], color=ink2, fontsize=9)
         ax.set_ylabel(lab[y], color=ink2, fontsize=9)
-        ax.tick_params(colors=ink2, labelsize=8)
+        ax.tick_params(which='both', colors=ink2, labelsize=8)
         ax.grid(color='#eeeeee', linewidth=0.8, zorder=0)
         for s in ('top', 'right'):
             ax.spines[s].set_visible(False)
         for s in ('left', 'bottom'):
             ax.spines[s].set_color('#cccccc')
     h, l = axs.flat[0].get_legend_handles_labels()
-    fig.legend(h, l, loc='upper center', ncol=2, frameon=False, fontsize=9, labelcolor=ink)
+    fig.legend(h, l, loc='upper center', bbox_to_anchor=(0.5, 0.96), ncol=2, frameon=False, fontsize=9,
+               labelcolor=ink)
     fig.suptitle('Feasible designs: every SPEC requirement met at all optimizer corners', y=0.995, fontsize=11,
                  color=ink)
     fig.text(0.5, 0.005, 'Lower is better for noise, power and hum; higher is better for swing. '
              'A blue point is beaten by no design on all four at once.', ha='center', fontsize=8, color=ink2)
-    fig.tight_layout(rect=(0, 0.02, 1, 0.95))
+    fig.tight_layout(rect=(0, 0.02, 1, 0.92))
     fig.savefig(path)
     print('plot ->', path)
 

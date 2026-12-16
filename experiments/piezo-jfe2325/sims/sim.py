@@ -119,7 +119,7 @@ class Ng:
     def close(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def run(self, body, control, timeout=600, retry=True):
+    def run(self, body, control, timeout=None, retry=True):
         out, vals = self._run_checked(body, control, timeout)
         if retry and re.search(r'^tran ', control, re.M) and 'imestep too small' in out and 'cshunt' not in body:
             # ASSUMPTION/NOTE: one retry with 1 fF from every node to ground
@@ -132,7 +132,7 @@ class Ng:
             out, vals = self._run_checked(body + '.options cshunt=1e-15\n', control, timeout)
         return out, vals
 
-    def _run_checked(self, body, control, timeout=600):
+    def _run_checked(self, body, control, timeout=None):
         ref = getattr(self, 'op_ref', None)
         if ref and 'uic' not in control:
             # Every deck after the rest point re-solves it first and must land
@@ -149,7 +149,8 @@ class Ng:
             return out, vals
         return self._run(body, control, timeout)
 
-    def _run(self, body, control, timeout=600):
+    def _run(self, body, control, timeout=None):
+        timeout = DECK_TIMEOUT if timeout is None else timeout
         opts = (f'.options temp={self.temp} tnom={TNOM} gmin={self.gmin:g} {self.solver} '
                 f'rshunt={RSHUNT:g} reltol={self.reltol:g} abstol={self.abstol:g} vntol=1e-7 itl1=500 itl4=100\n')
         if re.search(r'^tran ', control, re.M):
@@ -951,9 +952,10 @@ def _short_caps(net):
 
 
 # Run limits: passing designs finish these runs in seconds (start-up under
-# 1 s, recovery about 2 s, one THD run about 5 s); a run that has not
+# 1 s, recovery about 2 s, one THD run about 5 s, the rest under 3 s); a run that has not
 # finished by the limit counts as failed (LESSONS: no convergence = failure).
 STARTUP_TIMEOUT = 60
+DECK_TIMEOUT = 120      # every other deck (op, AC, loop, noise, step): passing designs take < 3 s
 RECOVERY_TIMEOUT = 120
 THD_TIMEOUT = 90
 
