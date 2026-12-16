@@ -1,17 +1,17 @@
 {
- "sim_sha256": "a726f5e0e4c1f196200580e3d0c894f35d6e4d3793cc2628b5d0c20b34a2ad3b",
+ "sim_sha256": "060035cef4162e2ada0ee4bcf57a32c31ca07d39b65e7a45d6d84fe0711b5006",
  "ok": true,
  "checks": [
   {
    "id": "thd",
    "metric": "thd_pct",
    "limit": 0.01,
-   "good": 0.0004062299899248665,
+   "good": 0.0003303512399223516,
    "good_pass": true,
    "bad_design": {
     "rz": 10000.0
    },
-   "bad": 0.011197658779351291,
+   "bad": 0.011116668504658127,
    "bad_pass": false,
    "separates": true
   },
@@ -136,12 +136,12 @@
    "id": "overshoot",
    "metric": "overshoot_pct",
    "limit": 10.0,
-   "good": 3.3298935469339237,
+   "good": 3.318444648469131,
    "good_pass": true,
    "bad_design": {
     "cin": 1e-09
    },
-   "bad": 143.54120835272613,
+   "bad": 143.5374344218464,
    "bad_pass": false,
    "separates": true
   },
@@ -149,7 +149,7 @@
    "id": "recovery",
    "metric": "recovery_s",
    "limit": 1.0,
-   "good": 0.0573077094,
+   "good": 0.0577784126,
    "good_pass": true,
    "bad_design": {
     "cin": 1e-06,
@@ -216,8 +216,8 @@
     -17.8840256,
     17.8840256
    ],
-   "burst_peak": 11.53502552809286,
-   "burst_err_rel": 0.00819824279141869,
+   "burst_peak": 11.53575175572788,
+   "burst_err_rel": 0.008213710656605446,
    "vendor_past_rails": true,
    "ok": true
   },
@@ -285,19 +285,19 @@
   "en1k_nv": 10.749189541247056,
   "noise_dbv_in": -118.05643129792767,
   "step_ok": 1.0,
-  "overshoot_pct": 3.3298935469339237,
-  "thd_10mv": 2.1918599770310842e-05,
-  "thd_31mv": 0.0002812516609003979,
-  "thd_100mv": 0.0004062299899248665,
-  "thd_pct": 0.0004062299899248665,
+  "overshoot_pct": 3.318444648469131,
+  "thd_10mv": 1.7993648466194423e-05,
+  "thd_31mv": 0.0003303512399223516,
+  "thd_100mv": 0.00024098158397994231,
+  "thd_pct": 0.0003303512399223516,
   "swing_v": 1.2589254117941675,
   "startup_ok": 1.0,
   "startup_s": 0.0,
   "startup_end_err": 2.2463800000000183e-06,
   "startup_g1_end": 0.624066211,
   "recovery_ok": 1.0,
-  "recovery_s": 0.0573077094,
-  "recovery_end_err": 0.00602605795,
+  "recovery_s": 0.0577784126,
+  "recovery_end_err": 0.00602420545,
   "fails": [],
   "pass": 1.0
  }
