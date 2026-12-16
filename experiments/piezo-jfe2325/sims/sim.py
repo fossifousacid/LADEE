@@ -870,7 +870,7 @@ def m_thd(ng, d, p, vrms, f0=1e3, cycles_settle=12, cycles=8, cl=100e-12, opmode
            f'linearize v(OUT)\nlet vo = v(OUT)\nwrdata th.dat vo\n')
     with _behav(ng, opmodel == 'behav') as om:
         net = tran_netlist(d, p, load_c=cl, src=f'VPZ PZP PZN SIN(0 {a:.6g} {f0:g})', opmodel=om)
-        out, _ = ng.run(net, ctl, timeout=300, retry=retry)
+        out, _ = ng.run(net, ctl, timeout=THD_TIMEOUT, retry=retry)
     t = ng.table('th.dat')
     if t is None or len(t['time']) < 100 or _op_failed(out):
         return None, None
@@ -950,7 +950,12 @@ def _short_caps(net):
     return '\n'.join(out) + '\n'
 
 
-STARTUP_TIMEOUT = 240
+# Run limits: passing designs finish these runs in seconds (start-up under
+# 1 s, recovery about 2 s, one THD run about 5 s); a run that has not
+# finished by the limit counts as failed (LESSONS: no convergence = failure).
+STARTUP_TIMEOUT = 60
+RECOVERY_TIMEOUT = 120
+THD_TIMEOUT = 90
 
 
 def m_startup(ng, d, p, rest_out, tstop=3.5):
@@ -984,10 +989,9 @@ def m_startup(ng, d, p, rest_out, tstop=3.5):
         ics = ''.join('.ic ' + ' '.join(f'v({k})={x:.9g}' for k, x in list(init.items())[i:i + 8]) + '\n'
                       for i in range(0, len(init), 8))
         ctl = (f'tran 10u {tstop} 0 2m\nlet vo = v(OUT)\nlet vg = v(G1)\nwrdata su.dat vo vg\n')
-        # ASSUMPTION: a start-up run that ngspice cannot finish in 4 minutes
-        # counts as failed (LESSONS: a run that does not converge is a
-        # failure). Passing designs finish in seconds; some designs with no
-        # gate capacitors crawl for over 20 minutes.
+        # ASSUMPTION: a start-up run that ngspice cannot finish in
+        # STARTUP_TIMEOUT counts as failed; some designs with no gate
+        # capacitors crawl for over 20 minutes.
         out, _ = ng.run(net + ics, ctl, timeout=STARTUP_TIMEOUT)
     finally:
         ng.nodeset, ng.op_ref = keep_ns, keep_ref
@@ -1023,7 +1027,7 @@ def m_recovery(ng, d, p, swing_v, rest_out, tburst=5e-3, tafter=1.2):
     with _behav(ng) as om:
         net = tran_netlist(d, p, load_c=100e-12, src=src, opmodel=om)
         for c in (ctl, ctl.replace(' 0 2m\n', ' 0 20u\n')):   # retry with a finer step
-            out, _ = ng.run(net, c, timeout=600)
+            out, _ = ng.run(net, c, timeout=RECOVERY_TIMEOUT)
             t = ng.table('rc.dat')
             if not (t is None or t['time'][-1] < (tend + tafter) * 0.99 or _op_failed(out)):
                 break
