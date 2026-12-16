@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Write the optimization study dakota/moga_opt/moga_opt.in and its seeds.
+
+Every design variable takes buildable values only (LESSONS.md): E-series
+lists below, as Dakota discrete design sets. ASSUMPTIONS: resistors in the
+signal path (rs, rf, rd, ri) are 0.1 % thin film and may take E96 values;
+the rest E24; capacitors E12 (C0G), E6 (film) or E3 (electrolytic).
+Every SPEC.md requirement is a constraint on its worst case over the
+corners in corners_opt.json; stability (phase and gain margin at 10 pF and
+1 nF loads, both op-amp loops) is among them, inside the optimizer.
+"""
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2]
+E6 = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8]
+E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2,
+       6.8, 7.5, 8.2, 9.1]
+E96 = [round(10 ** (k / 96), 2) for k in range(96)]
+# the standard E96 table differs from the formula in a few places
+E96 = [1.00, 1.02, 1.05, 1.07, 1.10, 1.13, 1.15, 1.18, 1.21, 1.24, 1.27, 1.30, 1.33, 1.37, 1.40, 1.43, 1.47,
+       1.50, 1.54, 1.58, 1.62, 1.65, 1.69, 1.74, 1.78, 1.82, 1.87, 1.91, 1.96, 2.00, 2.05, 2.10, 2.15, 2.21,
+       2.26, 2.32, 2.37, 2.43, 2.49, 2.55, 2.61, 2.67, 2.74, 2.80, 2.87, 2.94, 3.01, 3.09, 3.16, 3.24, 3.32,
+       3.40, 3.48, 3.57, 3.65, 3.74, 3.83, 3.92, 4.02, 4.12, 4.22, 4.32, 4.42, 4.53, 4.64, 4.75, 4.87, 4.99,
+       5.11, 5.23, 5.36, 5.49, 5.62, 5.76, 5.90, 6.04, 6.19, 6.34, 6.49, 6.65, 6.81, 6.98, 7.15, 7.32, 7.50,
+       7.68, 7.87, 8.06, 8.25, 8.45, 8.66, 8.87, 9.09, 9.31, 9.53, 9.76]
+
+
+def series(base, lo, hi):
+    out, dec = [], 1e-15
+    while dec < hi * 10:
+        for b in base:
+            v = float(f'{b * dec:.4g}')
+            if lo * (1 - 1e-9) <= v <= hi * (1 + 1e-9):
+                out.append(v)
+        dec *= 10
+    return sorted(set(out))
+
+
+VARS = [  # name, values, what it is
+    ('rs', series(E96, 22, 220), 'JFET source resistors (0.1 % thin film)'),
+    ('rf', series(E96, 300, 4700), 'feedback resistors to the sources (0.1 % thin film)'),
+    ('rd', series(E96, 1000, 4700), 'drain resistors (0.1 % thin film)'),
+    ('rx', series(E24, 1000, 10000), 'drain rail divider, top'),
+    ('ry', series(E24, 1000, 10000), 'drain rail divider, bottom'),
+    ('rt', series(E12, 220e3, 4.7e6), 'tail resistor to -18 V'),
+    ('cin', series(E6, 22e-9, 1e-6), 'drain to op-amp coupling (film)'),
+    ('rz', series(E12, 220e3, 10e6), 'op-amp A DC feedback'),
+    ('cc', series(E12, 1e-12, 100e-12), 'op-amp A feedback / input caps (C0G)'),
+    ('ri', series(E96, 470, 10000), 'inverter resistors (0.1 % thin film)'),
+    ('riso', series(E24, 22, 470), 'output isolation resistor'),
+    ('cg', [0.0] + series(E12, 10e-12, 220e-12), 'gate capacitors to ground (C0G), 0 = none'),
+    ('cx', [10e-6, 22e-6, 47e-6], 'drain rail decoupling (electrolytic)'),
+    ('cb', [0.0] + series(E12, 1e-12, 10e-12), 'inverter feedback capacitor (C0G), 0 = none'),
+]
+SEEDS = [  # hand-checked starting designs
+    dict(rs=47, rf=887, rd=2210, rx=3300, ry=2200, rt=1e6, cin=100e-9, rz=1e6, cc=47e-12, ri=2210, riso=100,
+         cg=47e-12, cx=47e-6, cb=0.0),
+    dict(rs=100, rf=1870, rd=2210, rx=3300, ry=2200, rt=1e6, cin=100e-9, rz=1e6, cc=22e-12, ri=1000, riso=100,
+         cg=47e-12, cx=47e-6, cb=0.0),
+    dict(rs=68.1, rf=1270, rd=2210, rx=3300, ry=2200, rt=1e6, cin=100e-9, rz=1e6, cc=33e-12, ri=1500, riso=100,
+         cg=47e-12, cx=47e-6, cb=0.0),
+    dict(rs=47, rf=887, rd=2210, rx=3300, ry=2200, rt=1e6, cin=100e-9, rz=1e6, cc=47e-12, ri=1000, riso=100,
+         cg=0.0, cx=47e-6, cb=0.0),
+]
+# objectives, then constraints: (descriptor, lower, upper); limits from SPEC.md
+OBJ = ['noise_uv_max', 'power_mw_max', 'neg_swing_v_max', 'hum_in_v_max']
+CON = [('thd_pct_max', None, 0.01), ('low_db_min', -3.0, None), ('gain_db_lo_min', 19.0, None),
+       ('gain_db_hi_max', None, 21.0), ('high_db_min', -3.0, None), ('peak_db_max', None, 1.0),
+       ('cap_max_max', None, 47e-6), ('vds_sat_min', 0.5, None), ('pm_min', 45.0, None), ('gm_min', 6.0, None),
+       ('overshoot_pct_max', None, 10.0), ('recovery_s_max', None, 1.0), ('startup_s_max', None, 3.0),
+       ('vds_max_max', None, 30.0)]
+FAILV = [100.0, 1000.0, 0.0, 1.0] + [(-1e6 if lo is not None else 1e6) for _, lo, _ in CON]
+
+
+def snap(name, v):
+    vals = dict((n, x) for n, x, _ in VARS)[name]
+    return min(vals, key=lambda x: abs(x - v))
+
+
+def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt'):
+    d = os.path.join(HERE, out)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, 'seeds.dat'), 'w') as f:
+        for s in SEEDS:
+            f.write(' '.join(f'{snap(n, s[n]):.6g}' for n, _, _ in VARS) + '\n')
+    fmt = lambda xs: ' '.join(f'{x:.6g}' for x in xs)
+    lines = [
+        f'# written by dakota/make_studies.py: MOGA over buildable values, every',
+        f'# requirement a worst-case constraint over corners_opt.json',
+        'environment',
+        "  tabular_data tabular_data_file = 'moga_opt.dat'",
+        'method',
+        '  moga',
+        f'    seed = {seed}',
+        f'    population_size = {pop}',
+        f'    max_function_evaluations = {maxeval}',
+        "    initialization_type flat_file = '../seeds.dat'",
+        '    fitness_type domination_count',
+        '    replacement_type below_limit = 6 shrinkage_fraction = 0.9',
+        '    convergence_type metric_tracker percent_change = 0.02 num_generations = 6',
+        '    final_solutions = 40',
+        'variables',
+        '  discrete_design_set',
+        f'    real = {len(VARS)}',
+        f'      elements_per_variable = {" ".join(str(len(v)) for _, v, _ in VARS)}',
+        '      elements = ' + '\n        '.join(fmt(v) for _, v, _ in VARS),
+        "      descriptors = " + ' '.join(f"'{n}'" for n, _, _ in VARS),
+        '      initial_point = ' + fmt(snap(n, SEEDS[0][n]) for n, _, _ in VARS),
+        'interface',
+        '  fork',
+        "    analysis_driver = 'python3 ../driver.py --corners ../corners_opt.json'",
+        "    parameters_file = 'params.in' results_file = 'results.out' file_tag",
+        f'  asynchronous evaluation_concurrency = {conc}',
+        f'  failure_capture recover = {fmt(FAILV)}',
+        'responses',
+        f'  objective_functions = {len(OBJ)}',
+        f'  nonlinear_inequality_constraints = {len(CON)}',
+        '    lower_bounds = ' + fmt(lo if lo is not None else -1e30 for _, lo, _ in CON),
+        '    upper_bounds = ' + fmt(hi if hi is not None else 1e30 for _, _, hi in CON),
+        '  descriptors = ' + ' '.join(f"'{x}'" for x in OBJ + [c for c, _, _ in CON]),
+        '  no_gradients',
+        '  no_hessians',
+    ]
+    open(os.path.join(d, f'{out}.in'), 'w').write('\n'.join(lines) + '\n')
+
+
+if __name__ == '__main__':
+    import sys
+    a = dict(x.split('=') for x in sys.argv[1:])
+    write(pop=int(a.get('pop', 40)), maxeval=int(a.get('maxeval', 320)), out=a.get('out', 'moga_opt'))

@@ -30,7 +30,14 @@ def _selftest(params, temp_c=25.0):
     return {'ok': True, 'y': a * b + temp_c, 'z': a - b}
 
 
-SIMS = {'selftest': _selftest}
+def _piezo(params, temp_c=25.0):
+    """The JFE2325 + OPA1692 piezo preamp (sims/sim.py)."""
+    sys.path.insert(0, os.path.join(ROOT, 'sims'))
+    import sim
+    return sim.run(params, temp_c)
+
+
+SIMS = {'selftest': _selftest, 'piezo': _piezo}
 
 
 def execute(job):
