@@ -42,3 +42,7 @@ Battery-powered audio preamp for a piezo pickup (about 1 nF), amp close to the p
 ## Verified means
 
 Every requirement holds at typical, at every corner, and in every Monte Carlo sample.
+
+## Method
+
+- Several plausible topologies are proposed and searched against these same requirements, and compared on one frontier, before any one is optimized further.*

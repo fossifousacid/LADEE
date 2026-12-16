@@ -63,8 +63,11 @@ change the results come first.
     hum). Verification runs all 33.
 18. **Start-up conditions.** The rails come up at once (the op-amp model will not run
     through a supply ramp from 0 V); every circuit capacitor starts discharged.
-19. **BC84x models** (named in the repo's model list) were not available and are not used;
-    the circuit needs no discrete BJTs.
+19. **BC84x models.** Phase 1 used no discrete BJTs and missed the vendor files. Phase 2's
+    hybrid cascodes (topologies 10 to 12) use vendor models with their sources and SHA-256
+    recorded in models/vendor/README.md and models/vendor/bc84x/: Diodes Inc.'s BC847C
+    and 2N7002 files, unchanged. Nexperia's site refused this machine (403); its BC848B-Q
+    and BC847QAS parameters are kept but not used. No model was hand-written or fitted.
 
 ## Simulator choices that could change results
 
@@ -73,8 +76,11 @@ change the results come first.
     overload burst and the clipped end of the swing sweep use a behavioural model
     (120 dB, 10 MHz, 21 V/µs, clips at ±17.9 V, 10 Ω out), checked against the vendor model
     below clipping (burst error 0.98 %).
-21. **Integration.** Gear (order 2) for every transient; one automatic retry with 1 fF from
-    every node to ground when a transient stops on "timestep too small".
+21. **Integration.** Gear (order 2) for every transient. A transient that stops on
+    "timestep too small" is run again: first under the other solver, then with 1 fF from
+    every node to ground, then with trapezoidal integration, and last under Gear with
+    ngspice's default reltol of 1e-3 for that deck only (phase 2: topology 5's step test
+    stalled below 1 ns at reltol 1e-4 under every method, and ran at 1e-3).
 22. **Convergence aids.** gmin 1e-14, rshunt 1e15 Ω.
 23. **Rest-point check.** Every deck re-solves the rest point and must agree with the AC
     decks within 10 mV or 2 % of the node voltage; a disagreement fails the design.
@@ -92,3 +98,55 @@ change the results come first.
     both.
 27. **Tools.** ngspice 42 (KLU), Dakota 6.16 (MOGA, seed 4242; LHS, seed 777), Python 3 with
     numpy and scipy.
+
+## Phase 2: several topologies
+
+28. **Trial finding: SPEC.md never asks for more than one topology.** Phase 1 searched one
+    circuit (topology 1) and its five "designs" were the same circuit with different
+    values. Asked to, the rebuild proposed twelve. SPEC.md now has a Method line saying
+    several topologies are compared on one frontier before any one is optimized.
+29. **Superstructures.** Each topology is a skeleton plus optional branches. A search
+    variable on log scale can take an optional branch to "absent": a capacitor under
+    0.5 pF (CMIN; the pads already add about 0.3 pF) or a resistor over 1 GΩ (RMAX) is
+    left out of the netlist. The drawings show only the branches a design kept.
+30. **Cascode JFETs** (topologies 5, 6) are a second JFE2325 at the same process corner as
+    the pair, with the model's drain-gate leak switch left out: their gates sit on a
+    divider of a few kilohms where the leak moves them by under 1 µV, and the switch
+    stalls ngspice's first steps.
+31. **Cascode headroom** (SPEC gives a VDS rule only for the JFETs). The same 0.5 V margin,
+    measured above VCE(sat) = 0.3 V for the BC847C and above VGS − VTO for the 2N7002.
+32. **Gate holder in transients.** The floating gates' rest point is found by the
+    operating-point search, then held during each transient by a switched element that
+    is 1 kΩ at t = 0 and decays with a 10 ns time constant to 1 TΩ (reached after about 0.2 µs), so the transient starts exactly on
+    that rest point and then leaves the gates floating. Start-up has no holder.
+33. **Two simulator bugs found in phase 2, both of which failed good designs:**
+    - With the JFETs taken out to solve the op amps alone, the gate and piezo nodes were
+      joined only by capacitors, so the matrix was singular once a capacitor tied them to
+      an op-amp output (topology 9's CGF, and the optional CGX in topologies 1, 2, 5).
+      ngspice then returned a false point (6.5 A per supply). Fixed with 1 GΩ from each
+      gate to ground in that step only, and any point with over 1 A per supply is now
+      rejected. This hit 71 of 87 topology-1 evaluations, 37 of 38 topology-5 and 46 of
+      94 topology-2 evaluations before the fix.
+    - The gate balance was searched only from −0.5 to 2.5 V. Topology 4's real rest
+      points sit near +8 V, so they were reported as "no balance point". The search now
+      widens to ±15 V when no balance is found.
+    The searches for topologies 1, 2, 4 and 5 were restarted after the fix; their earlier
+    runs are kept as moga_tN/run_before_opfix. Topology 7's run was unaffected.
+34. **Topologies that could not be evaluated.** Topology 3 (followers into an in-amp)
+    fails start-up: ngspice's initial state does not converge. Topology 6 (its
+    cascode-bootstrapped version) stalls in the step test at 40 fs even at reltol 1e-3,
+    and its default design also violates the VDS headroom. Topology 12 (BC847C version of
+    6) stops in the start-up transient. Each is reported as not evaluable, not as a
+    circuit that fails SPEC.
+35. **Wide bounds cost evaluations.** Superstructures with wide log ranges put many
+    evaluations into designs with no rest point at all, which the optimizer only learns
+    to avoid through the penalty. Each search was cut to 288 evaluations (the user's
+    choice) to fit the time.
+36. **Separation of design and verification** (the simulator's self-test) is proven on
+    topology 1 only.
+37. **Tools, phase 2.** One Nix flake (nix/) is the single source of truth: nixpkgs
+    nixos-24.05 for ngspice 42 built with KLU and -O2, nixos-25.11 for Python 3.13 with
+    numpy 2.3, scipy 1.16 and matplotlib 3.10, and Dakota 6.16 from conda-forge through an
+    explicit package list. The ngspice build is served from a signed binary cache so no
+    machine compiles it. Searches ran on four 8-core Fly Sprites. Sprites pause when idle,
+    which lost about 2 hours before keep-warm loops were added.
