@@ -1,0 +1,2513 @@
+Dakota version 6.23+ (stable) released Dec 15 2026.
+Repository revision d24ec38 (2026-05-04) built Dec 15 2026 04:16:26.
+Running serial Dakota executable in serial mode.
+Start time: Tue Dec 15 21:21:19 2026
+
+------------------
+Begin Dakota input
+------------------
+# =====================================================================
+#  v3: Monte Carlo of frontier point A (values written by
+#  v3/analyze_v3.py from the rounded frontier point; this is a check of
+#  one example on the frontier, not a final pick).
+#  60 Latin-hypercube samples of JFE2325 IDSS / pinch-off spread,
+#  channel mismatch, piezo capacitance and temperature (0..70 C).
+#  Spreads are ASSUMPTIONS from the datasheet limits (limits = +/-3 sigma).
+#  run:  PZ_SIM=v3 dakota/run_study.sh v3_mc_A spotsim
+# =====================================================================
+environment
+  tabular_data
+    tabular_data_file = 'v3_mc_A.dat'
+method
+  sampling
+    sample_type lhs
+    samples = 60
+    seed = 20261215
+variables
+  normal_uncertain = 4
+    descriptors      'idss'    'vto'    'd_idss'  'd_vto'
+    means             385e-6   -1.10     0.0       0.0
+    std_deviations    45e-6     0.06     0.017     0.010
+    lower_bounds      220e-6   -1.25    -0.05     -0.03
+    upper_bounds      500e-6   -0.85     0.05      0.03
+  uniform_uncertain = 2
+    descriptors      'cpz'     'temp'
+    lower_bounds      0.8e-9    0
+    upper_bounds      1.2e-9    70
+  discrete_state_range = 1
+    descriptors     'n_jfet'
+    initial_state   2
+  continuous_state = 7
+    descriptors     'rb'   'rg'   'rd'   'rs1'   'cc'   'rdc'   'gain'
+    initial_state   430   1e+10   15000   51   2.7e-11   470000   10.4314
+interface
+  fork
+    analysis_drivers = 'python3 /home/user/piezo/dakota/driver.py'
+    parameters_file = 'params.in'
+    results_file    = 'results.out'
+    file_tag
+  asynchronous evaluation_concurrency = 8
+#  a sample whose simulation fails is kept as a failure (99 = sentinel)
+  failure_capture recover = 99 99 99 99 99 99 -9 0 99 -99
+responses
+  response_functions = 10
+    descriptors 'noise_in_uVrms' 'power_mW' 'swing_in_mVrms' 'thd_nom_pct'
+                'thd_max_pct' 'thd_swing_pct' 'vds_margin' 'gain_db' 'peak_db' 'flat_db'
+  no_gradients
+  no_hessians
+
+----------------
+End Dakota input
+----------------
+
+Using Dakota parser: standard
+Writing new restart file 'dakota.rst'.
+
+>>>>> Executing environment.
+
+>>>>> Running random_sampling iterator.
+
+NonD lhs Samples = 60 Seed (user-specified) = 20261215
+
+---------------------
+Begin Evaluation    1
+---------------------
+Parameters for evaluation 1:
+                      3.9702573138e-04 idss
+                     -1.0359120927e+00 vto
+                      1.8415120492e-02 d_idss
+                     -1.1182309568e-03 d_vto
+                      1.1073001781e-09 cpz
+                      2.8873277490e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 1 added to queue)
+
+---------------------
+Begin Evaluation    2
+---------------------
+Parameters for evaluation 2:
+                      4.2116849240e-04 idss
+                     -1.0905175245e+00 vto
+                     -4.7256265317e-03 d_idss
+                      2.4169904449e-03 d_vto
+                      8.4915468815e-10 cpz
+                      4.2194982327e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 2 added to queue)
+
+---------------------
+Begin Evaluation    3
+---------------------
+Parameters for evaluation 3:
+                      3.0941570621e-04 idss
+                     -9.8515791801e-01 vto
+                     -3.0718950222e-03 d_idss
+                     -1.1970705240e-02 d_vto
+                      1.0043598432e-09 cpz
+                      1.5436725056e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 3 added to queue)
+
+---------------------
+Begin Evaluation    4
+---------------------
+Parameters for evaluation 4:
+                      4.5253455218e-04 idss
+                     -9.4470290430e-01 vto
+                     -3.3945610454e-02 d_idss
+                     -1.2999052760e-02 d_vto
+                      9.2942458722e-10 cpz
+                      5.3975733091e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 4 added to queue)
+
+---------------------
+Begin Evaluation    5
+---------------------
+Parameters for evaluation 5:
+                      3.3547884795e-04 idss
+                     -1.1448047647e+00 vto
+                     -1.5831921085e-02 d_idss
+                      5.1653830963e-03 d_vto
+                      1.1868487021e-09 cpz
+                      2.2942670855e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 5 added to queue)
+
+---------------------
+Begin Evaluation    6
+---------------------
+Parameters for evaluation 6:
+                      4.3693762772e-04 idss
+                     -1.0137239178e+00 vto
+                      2.0977799231e-02 d_idss
+                      3.6507954865e-03 d_vto
+                      9.5724232994e-10 cpz
+                      2.4873464489e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 6 added to queue)
+
+---------------------
+Begin Evaluation    7
+---------------------
+Parameters for evaluation 7:
+                      3.8547496603e-04 idss
+                     -1.1216339365e+00 vto
+                      3.8934539251e-02 d_idss
+                      1.5254243484e-03 d_vto
+                      1.0985899662e-09 cpz
+                      6.0219744109e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 7 added to queue)
+
+---------------------
+Begin Evaluation    8
+---------------------
+Parameters for evaluation 8:
+                      4.0286614170e-04 idss
+                     -1.1752367656e+00 vto
+                      3.1646429966e-02 d_idss
+                     -6.3553135445e-03 d_vto
+                      1.0651539450e-09 cpz
+                      4.1283028089e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 8 added to queue)
+
+---------------------
+Begin Evaluation    9
+---------------------
+Parameters for evaluation 9:
+                      4.1277592180e-04 idss
+                     -1.0572090089e+00 vto
+                      1.8223011557e-03 d_idss
+                      1.0887129793e-02 d_vto
+                      8.1078538798e-10 cpz
+                      9.9000970296e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 9 added to queue)
+
+---------------------
+Begin Evaluation   10
+---------------------
+Parameters for evaluation 10:
+                      3.4086435361e-04 idss
+                     -1.0763562679e+00 vto
+                      7.5241732349e-03 d_idss
+                      1.3515847683e-02 d_vto
+                      8.9659261041e-10 cpz
+                      9.0376778000e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 10 added to queue)
+
+---------------------
+Begin Evaluation   11
+---------------------
+Parameters for evaluation 11:
+                      3.7447844818e-04 idss
+                     -1.0633743053e+00 vto
+                      3.8483448653e-03 d_idss
+                      4.3863786839e-03 d_vto
+                      8.5905274278e-10 cpz
+                      4.2743753312e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 11 added to queue)
+
+---------------------
+Begin Evaluation   12
+---------------------
+Parameters for evaluation 12:
+                      3.8778394295e-04 idss
+                     -1.1113023955e+00 vto
+                     -3.6547185633e-02 d_idss
+                     -7.2012140024e-03 d_vto
+                      9.9694594791e-10 cpz
+                      6.8624436867e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 12 added to queue)
+
+---------------------
+Begin Evaluation   13
+---------------------
+Parameters for evaluation 13:
+                      4.0133905162e-04 idss
+                     -1.0593027268e+00 vto
+                      1.2825183973e-02 d_idss
+                     -1.5739594121e-03 d_vto
+                      1.0800759588e-09 cpz
+                      5.2804262001e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 13 added to queue)
+
+---------------------
+Begin Evaluation   14
+---------------------
+Parameters for evaluation 14:
+                      3.7295550902e-04 idss
+                     -1.1546221319e+00 vto
+                      1.5337193033e-02 d_idss
+                     -4.9644520793e-03 d_vto
+                      9.6028562344e-10 cpz
+                      5.7384476178e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 14 added to queue)
+
+---------------------
+Begin Evaluation   15
+---------------------
+Parameters for evaluation 15:
+                      4.2260797494e-04 idss
+                     -1.0494642019e+00 vto
+                     -1.6988542911e-02 d_idss
+                      1.2285708648e-02 d_vto
+                      9.1711651038e-10 cpz
+                      3.6681165406e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 15 added to queue)
+
+---------------------
+Begin Evaluation   16
+---------------------
+Parameters for evaluation 16:
+                      3.2192766602e-04 idss
+                     -1.0847022267e+00 vto
+                      1.6523273784e-02 d_idss
+                      2.0983456940e-02 d_vto
+                      1.0471720182e-09 cpz
+                      3.8060984811e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 16 added to queue)
+
+---------------------
+Begin Evaluation   17
+---------------------
+Parameters for evaluation 17:
+                      4.0955171644e-04 idss
+                     -1.0218848339e+00 vto
+                     -9.2582718583e-04 d_idss
+                      9.6525900276e-03 d_vto
+                      1.1679251042e-09 cpz
+                      4.5435228642e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 17 added to queue)
+
+---------------------
+Begin Evaluation   18
+---------------------
+Parameters for evaluation 18:
+                      3.7641154931e-04 idss
+                     -1.1160968018e+00 vto
+                     -1.1246572568e-02 d_idss
+                      8.6708964166e-05 d_vto
+                      9.2338801718e-10 cpz
+                      1.2088554464e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 18 added to queue)
+
+---------------------
+Begin Evaluation   19
+---------------------
+Parameters for evaluation 19:
+                      4.6525307562e-04 idss
+                     -1.1643961945e+00 vto
+                     -1.5863585017e-03 d_idss
+                     -3.2226608045e-03 d_vto
+                      1.1644585954e-09 cpz
+                      1.9783110877e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 19 added to queue)
+
+---------------------
+Begin Evaluation   20
+---------------------
+Parameters for evaluation 20:
+                      3.8452939947e-04 idss
+                     -1.1187550090e+00 vto
+                      1.4836200172e-02 d_idss
+                      1.5632287301e-02 d_vto
+                      1.0239410852e-09 cpz
+                      6.5805216139e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 20 added to queue)
+
+---------------------
+Begin Evaluation   21
+---------------------
+Parameters for evaluation 21:
+                      4.4179064201e-04 idss
+                     -1.2274925407e+00 vto
+                      3.0754747509e-02 d_idss
+                     -5.4195045861e-03 d_vto
+                      8.1385134252e-10 cpz
+                      4.6374710187e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 21 added to queue)
+
+---------------------
+Begin Evaluation   22
+---------------------
+Parameters for evaluation 22:
+                      3.9978961901e-04 idss
+                     -1.1310424745e+00 vto
+                     -7.7642149116e-03 d_idss
+                      9.3221126381e-03 d_vto
+                      9.4013715669e-10 cpz
+                      3.9715639099e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 22 added to queue)
+
+---------------------
+Begin Evaluation   23
+---------------------
+Parameters for evaluation 23:
+                      4.6101177255e-04 idss
+                     -1.0021046332e+00 vto
+                     -6.0224963620e-03 d_idss
+                     -4.2335737684e-04 d_vto
+                      9.0503507219e-10 cpz
+                      6.8894932376e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 23 added to queue)
+
+---------------------
+Begin Evaluation   24
+---------------------
+Parameters for evaluation 24:
+                      3.6990258019e-04 idss
+                     -1.1512234230e+00 vto
+                     -1.3590248907e-02 d_idss
+                      2.8987111656e-03 d_vto
+                      8.6537283276e-10 cpz
+                      2.4059896686e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 24 added to queue)
+
+---------------------
+Begin Evaluation   25
+---------------------
+Parameters for evaluation 25:
+                      3.5852611044e-04 idss
+                     -1.0549867460e+00 vto
+                     -2.3222703466e-02 d_idss
+                     -7.7727643435e-03 d_vto
+                      1.1048574233e-09 cpz
+                      4.9815951707e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 25 added to queue)
+
+---------------------
+Begin Evaluation   26
+---------------------
+Parameters for evaluation 26:
+                      4.1935149339e-04 idss
+                     -1.1002073269e+00 vto
+                      1.4360635901e-04 d_idss
+                      6.1130976726e-03 d_vto
+                      1.1300968199e-09 cpz
+                      2.2073337944e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 26 added to queue)
+
+---------------------
+Begin Evaluation   27
+---------------------
+Parameters for evaluation 27:
+                      3.6830190128e-04 idss
+                     -1.1275314779e+00 vto
+                      7.1738223154e-03 d_idss
+                     -5.9876267650e-03 d_vto
+                      9.7860619119e-10 cpz
+                      6.7521938170e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 27 added to queue)
+
+---------------------
+Begin Evaluation   28
+---------------------
+Parameters for evaluation 28:
+                      3.5554649809e-04 idss
+                     -1.0737708035e+00 vto
+                      6.3685790415e-03 d_idss
+                      4.1016997873e-03 d_vto
+                      9.3943031883e-10 cpz
+                      5.7006149622e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 28 added to queue)
+
+---------------------
+Begin Evaluation   29
+---------------------
+Parameters for evaluation 29:
+                      3.1155615242e-04 idss
+                     -1.1297883243e+00 vto
+                     -2.7694683512e-03 d_idss
+                      1.6802007976e-03 d_vto
+                      1.1973774571e-09 cpz
+                      1.9398551667e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 29 added to queue)
+
+---------------------
+Begin Evaluation   30
+---------------------
+Parameters for evaluation 30:
+                      4.2554206097e-04 idss
+                     -1.1925907469e+00 vto
+                     -4.0080469206e-03 d_idss
+                      5.3763545205e-03 d_vto
+                      1.1577333831e-09 cpz
+                      2.0785617031e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 30 added to queue)
+
+---------------------
+Begin Evaluation   31
+---------------------
+Parameters for evaluation 31:
+                      3.9190129230e-04 idss
+                     -1.2057198701e+00 vto
+                     -2.6691253093e-02 d_idss
+                     -1.3982540964e-02 d_vto
+                      8.7174566079e-10 cpz
+                      2.6486449253e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 31 added to queue)
+
+---------------------
+Begin Evaluation   32
+---------------------
+Parameters for evaluation 32:
+                      3.7804377881e-04 idss
+                     -1.0936608945e+00 vto
+                     -1.0509332185e-02 d_idss
+                      1.4221985862e-02 d_vto
+                      8.0134237715e-10 cpz
+                      3.4175411321e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 32 added to queue)
+
+---------------------
+Begin Evaluation   33
+---------------------
+Parameters for evaluation 33:
+                      2.9784546383e-04 idss
+                     -1.1493980578e+00 vto
+                      5.7100092520e-03 d_idss
+                     -1.0449062167e-02 d_vto
+                      9.0673077668e-10 cpz
+                      4.8318991016e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 33 added to queue)
+
+---------------------
+Begin Evaluation   34
+---------------------
+Parameters for evaluation 34:
+                      3.5255130617e-04 idss
+                     -1.1704999785e+00 vto
+                     -2.0761762951e-02 d_idss
+                      8.6284989889e-03 d_vto
+                      1.0361995022e-09 cpz
+                      5.8447951508e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 34 added to queue)
+
+---------------------
+Begin Evaluation   35
+---------------------
+Parameters for evaluation 35:
+                      4.3919769437e-04 idss
+                     -1.1071808309e+00 vto
+                      3.2301008094e-03 d_idss
+                      1.8498475905e-02 d_vto
+                      1.0539091746e-09 cpz
+                      2.6907758575e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 35 added to queue)
+
+---------------------
+Begin Evaluation   36
+---------------------
+Parameters for evaluation 36:
+                      3.9584493851e-04 idss
+                     -1.1988985095e+00 vto
+                      4.4036806409e-03 d_idss
+                      6.5613907129e-03 d_vto
+                      9.9068533727e-10 cpz
+                      7.1186298661e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 36 added to queue)
+
+---------------------
+Begin Evaluation   37
+---------------------
+Parameters for evaluation 37:
+                      3.5177445198e-04 idss
+                     -1.1863065624e+00 vto
+                      2.6866354522e-03 d_idss
+                     -1.5677148763e-02 d_vto
+                      8.4041386123e-10 cpz
+                      1.5101630287e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 37 added to queue)
+
+---------------------
+Begin Evaluation   38
+---------------------
+Parameters for evaluation 38:
+                      3.8003014117e-04 idss
+                     -1.0656531393e+00 vto
+                      1.1822031076e-03 d_idss
+                     -1.8632452857e-02 d_vto
+                      1.0097015091e-09 cpz
+                      3.0967788017e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 38 added to queue)
+
+---------------------
+Begin Evaluation   39
+---------------------
+Parameters for evaluation 39:
+                      3.6470763807e-04 idss
+                     -1.0294517492e+00 vto
+                      2.2163927655e-02 d_idss
+                     -2.7804507701e-05 d_vto
+                      1.1511247925e-09 cpz
+                      6.3118816351e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 39 added to queue)
+
+---------------------
+Begin Evaluation   40
+---------------------
+Parameters for evaluation 40:
+                      3.6660342748e-04 idss
+                     -1.0890945124e+00 vto
+                     -8.6965520483e-03 d_idss
+                     -1.1491795073e-02 d_vto
+                      1.0189417941e-09 cpz
+                      3.4220838945e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 40 added to queue)
+
+---------------------
+Begin Evaluation   41
+---------------------
+Parameters for evaluation 41:
+                      3.9279553324e-04 idss
+                     -1.0839502628e+00 vto
+                     -9.1593474793e-03 d_idss
+                     -9.4668547633e-03 d_vto
+                      1.0789000170e-09 cpz
+                      1.1615347235e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 41 added to queue)
+
+---------------------
+Begin Evaluation   42
+---------------------
+Parameters for evaluation 42:
+                      3.3408577461e-04 idss
+                     -1.0958999044e+00 vto
+                      1.0504468920e-02 d_idss
+                     -2.1780999447e-03 d_vto
+                      8.2630789668e-10 cpz
+                      2.9528070534e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 42 added to queue)
+
+---------------------
+Begin Evaluation   43
+---------------------
+Parameters for evaluation 43:
+                      3.8925151822e-04 idss
+                     -1.1022956687e+00 vto
+                     -1.3105928493e-02 d_idss
+                      1.1799567610e-02 d_vto
+                      9.4847990991e-10 cpz
+                      4.7157346334e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 43 added to queue)
+
+---------------------
+Begin Evaluation   44
+---------------------
+Parameters for evaluation 44:
+                      4.3000767610e-04 idss
+                     -1.0982528353e+00 vto
+                      9.1893712419e-03 d_idss
+                     -2.7927026428e-03 d_vto
+                      9.8469663826e-10 cpz
+                      5.1575687244e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 44 added to queue)
+
+---------------------
+Begin Evaluation   45
+---------------------
+Parameters for evaluation 45:
+                      3.8134240598e-04 idss
+                     -1.1376298367e+00 vto
+                     -4.3345343546e-04 d_idss
+                      1.7366985551e-02 d_vto
+                      1.0921469058e-09 cpz
+                      5.7403318448e-01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 45 added to queue)
+
+---------------------
+Begin Evaluation   46
+---------------------
+Parameters for evaluation 46:
+                      3.4642805774e-04 idss
+                     -1.0392900129e+00 vto
+                     -7.0622711624e-03 d_idss
+                     -8.9945205404e-03 d_vto
+                      8.7932358687e-10 cpz
+                      1.3162924610e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 46 added to queue)
+
+---------------------
+Begin Evaluation   47
+---------------------
+Parameters for evaluation 47:
+                      3.5972549310e-04 idss
+                     -1.1049101146e+00 vto
+                     -5.1230871046e-03 d_idss
+                      3.3270218118e-03 d_vto
+                      1.1337632174e-09 cpz
+                      4.3656904443e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 47 added to queue)
+
+---------------------
+Begin Evaluation   48
+---------------------
+Parameters for evaluation 48:
+                      4.0579883279e-04 idss
+                     -9.9987538761e-01 vto
+                     -1.8127813696e-02 d_idss
+                     -1.6854548353e-03 d_vto
+                      1.1817567173e-09 cpz
+                      6.9723780200e+00 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 48 added to queue)
+
+---------------------
+Begin Evaluation   49
+---------------------
+Parameters for evaluation 49:
+                      4.3176794894e-04 idss
+                     -1.1124717570e+00 vto
+                      1.3863820858e-02 d_idss
+                      7.5800119521e-03 d_vto
+                      1.0269700965e-09 cpz
+                      6.1276000728e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 49 added to queue)
+
+---------------------
+Begin Evaluation   50
+---------------------
+Parameters for evaluation 50:
+                      4.0736578632e-04 idss
+                     -1.1606991605e+00 vto
+                      1.1911727328e-02 d_idss
+                     -1.6451610340e-02 d_vto
+                      1.1456651213e-09 cpz
+                      3.2837269727e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 50 added to queue)
+
+---------------------
+Begin Evaluation   51
+---------------------
+Parameters for evaluation 51:
+                      4.1702902049e-04 idss
+                     -1.1652522534e+00 vto
+                     -2.8739015504e-02 d_idss
+                     -3.4623524080e-03 d_vto
+                      1.1753410489e-09 cpz
+                      5.5450655967e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 51 added to queue)
+
+---------------------
+Begin Evaluation   52
+---------------------
+Parameters for evaluation 52:
+                      3.2489157448e-04 idss
+                     -1.0793945700e+00 vto
+                     -1.8993404815e-02 d_idss
+                      7.8710858292e-03 d_vto
+                      1.0452625184e-09 cpz
+                      5.2043396994e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 52 added to queue)
+
+---------------------
+Begin Evaluation   53
+---------------------
+Parameters for evaluation 53:
+                      4.8622679803e-04 idss
+                     -1.1243942654e+00 vto
+                     -1.4784441482e-02 d_idss
+                     -4.4295588830e-03 d_vto
+                      8.2967316405e-10 cpz
+                      1.6359581567e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 53 added to queue)
+
+---------------------
+Begin Evaluation   54
+---------------------
+Parameters for evaluation 54:
+                      2.3161746458e-04 idss
+                     -1.1351709981e+00 vto
+                     -1.1875652847e-02 d_idss
+                      7.5408275535e-04 d_vto
+                      8.8298699318e-10 cpz
+                      6.1882584432e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 54 added to queue)
+
+---------------------
+Begin Evaluation   55
+---------------------
+Parameters for evaluation 55:
+                      3.4907198561e-04 idss
+                     -1.0766686418e+00 vto
+                      1.9970049918e-02 d_idss
+                     -4.1144098267e-03 d_vto
+                      1.0710438552e-09 cpz
+                      5.1165083653e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 55 added to queue)
+
+---------------------
+Begin Evaluation   56
+---------------------
+Parameters for evaluation 56:
+                      4.1104370446e-04 idss
+                     -1.0282462035e+00 vto
+                      8.3929302787e-03 d_idss
+                      7.0132038002e-03 d_vto
+                      8.3540884013e-10 cpz
+                      3.6010371770e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 56 added to queue)
+
+---------------------
+Begin Evaluation   57
+---------------------
+Parameters for evaluation 57:
+                      3.6121999037e-04 idss
+                     -1.1398594695e+00 vto
+                     -2.4628157655e-02 d_idss
+                      8.5901801114e-04 d_vto
+                      1.1177174989e-09 cpz
+                      6.5055191550e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 57 added to queue)
+
+---------------------
+Begin Evaluation   58
+---------------------
+Parameters for evaluation 58:
+                      4.5030377835e-04 idss
+                     -1.0435757659e+00 vto
+                      2.4756514521e-02 d_idss
+                     -2.5517035092e-02 d_vto
+                      1.1221015745e-09 cpz
+                      1.7903005328e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 58 added to queue)
+
+---------------------
+Begin Evaluation   59
+---------------------
+Parameters for evaluation 59:
+                      3.4316769107e-04 idss
+                     -1.0691525704e+00 vto
+                      2.5804846872e-02 d_idss
+                     -8.3794989036e-03 d_vto
+                      9.6745324186e-10 cpz
+                      3.9180851687e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 59 added to queue)
+
+---------------------
+Begin Evaluation   60
+---------------------
+Parameters for evaluation 60:
+                      3.2748833783e-04 idss
+                     -1.0472589423e+00 vto
+                      1.0733593794e-02 d_idss
+                     -9.7838158998e-03 d_vto
+                      8.9014800522e-10 cpz
+                      3.2597013108e+01 temp
+                      4.3000000000e+02 rb
+                      1.0000000000e+10 rg
+                      1.5000000000e+04 rd
+                      5.1000000000e+01 rs1
+                      2.7000000000e-11 cc
+                      4.7000000000e+05 rdc
+                      1.0431400000e+01 gain
+                                     2 n_jfet
+
+(Asynchronous job 60 added to queue)
+
+Blocking synchronize of 60 asynchronous evaluations
+First pass: initiating 8 local asynchronous jobs
+Initiating evaluation 1
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.1 results.out.1
+Initiating evaluation 2
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.2 results.out.2
+Initiating evaluation 3
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.3 results.out.3
+Initiating evaluation 4
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.4 results.out.4
+Initiating evaluation 5
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.5 results.out.5
+Initiating evaluation 6
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.6 results.out.6
+Initiating evaluation 7
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.7 results.out.7
+Initiating evaluation 8
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.8 results.out.8
+Second pass: scheduling 52 remaining local asynchronous jobs
+Waiting on completed jobs
+Evaluation 1 has completed
+Initiating evaluation 9
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.9 results.out.9
+Waiting on completed jobs
+Evaluation 8 has completed
+Initiating evaluation 10
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.10 results.out.10
+Waiting on completed jobs
+Evaluation 4 has completed
+Initiating evaluation 11
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.11 results.out.11
+Waiting on completed jobs
+Evaluation 6 has completed
+Initiating evaluation 12
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.12 results.out.12
+Waiting on completed jobs
+Evaluation 5 has completed
+Initiating evaluation 13
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.13 results.out.13
+Waiting on completed jobs
+Evaluation 2 has completed
+Initiating evaluation 14
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.14 results.out.14
+Waiting on completed jobs
+Evaluation 7 has completed
+Initiating evaluation 15
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.15 results.out.15
+Waiting on completed jobs
+Evaluation 3 has completed
+Initiating evaluation 16
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.16 results.out.16
+Waiting on completed jobs
+Evaluation 9 has completed
+Initiating evaluation 17
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.17 results.out.17
+Waiting on completed jobs
+Evaluation 10 has completed
+Initiating evaluation 18
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.18 results.out.18
+Waiting on completed jobs
+Evaluation 11 has completed
+Initiating evaluation 19
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.19 results.out.19
+Waiting on completed jobs
+Evaluation 12 has completed
+Initiating evaluation 20
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.20 results.out.20
+Waiting on completed jobs
+Evaluation 13 has completed
+Initiating evaluation 21
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.21 results.out.21
+Waiting on completed jobs
+Evaluation 14 has completed
+Initiating evaluation 22
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.22 results.out.22
+Waiting on completed jobs
+Evaluation 15 has completed
+Initiating evaluation 23
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.23 results.out.23
+Waiting on completed jobs
+Evaluation 16 has completed
+Initiating evaluation 24
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.24 results.out.24
+Waiting on completed jobs
+Evaluation 17 has completed
+Initiating evaluation 25
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.25 results.out.25
+Waiting on completed jobs
+Evaluation 18 has completed
+Initiating evaluation 26
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.26 results.out.26
+Waiting on completed jobs
+Evaluation 19 has completed
+Initiating evaluation 27
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.27 results.out.27
+Waiting on completed jobs
+Evaluation 20 has completed
+Initiating evaluation 28
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.28 results.out.28
+Waiting on completed jobs
+Evaluation 21 has completed
+Initiating evaluation 29
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.29 results.out.29
+Waiting on completed jobs
+Evaluation 22 has completed
+Initiating evaluation 30
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.30 results.out.30
+Waiting on completed jobs
+Evaluation 23 has completed
+Initiating evaluation 31
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.31 results.out.31
+Waiting on completed jobs
+Evaluation 24 has completed
+Initiating evaluation 32
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.32 results.out.32
+Waiting on completed jobs
+Evaluation 26 has completed
+Initiating evaluation 33
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.33 results.out.33
+Waiting on completed jobs
+Evaluation 25 has completed
+Initiating evaluation 34
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.34 results.out.34
+Waiting on completed jobs
+Evaluation 27 has completed
+Initiating evaluation 35
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.35 results.out.35
+Waiting on completed jobs
+Evaluation 28 has completed
+Initiating evaluation 36
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.36 results.out.36
+Waiting on completed jobs
+Evaluation 31 has completed
+Initiating evaluation 37
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.37 results.out.37
+Waiting on completed jobs
+Evaluation 32 has completed
+Initiating evaluation 38
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.38 results.out.38
+Waiting on completed jobs
+Evaluation 35 has completed
+Initiating evaluation 39
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.39 results.out.39
+Waiting on completed jobs
+Evaluation 36 has completed
+Initiating evaluation 40
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.40 results.out.40
+Waiting on completed jobs
+Evaluation 38 has completed
+Initiating evaluation 41
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.41 results.out.41
+Waiting on completed jobs
+Evaluation 37 has completed
+Initiating evaluation 42
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.42 results.out.42
+Waiting on completed jobs
+Evaluation 40 has completed
+Initiating evaluation 43
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.43 results.out.43
+Waiting on completed jobs
+Evaluation 29 has completed
+Initiating evaluation 44
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.44 results.out.44
+Waiting on completed jobs
+Evaluation 30 has completed
+Initiating evaluation 45
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.45 results.out.45
+Waiting on completed jobs
+Evaluation 39 has completed
+Initiating evaluation 46
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.46 results.out.46
+Waiting on completed jobs
+Evaluation 33 has completed
+Initiating evaluation 47
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.47 results.out.47
+Waiting on completed jobs
+Evaluation 41 has completed
+Initiating evaluation 48
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.48 results.out.48
+Waiting on completed jobs
+Evaluation 34 has completed
+Initiating evaluation 49
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.49 results.out.49
+Waiting on completed jobs
+Evaluation 42 has completed
+Initiating evaluation 50
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.50 results.out.50
+Waiting on completed jobs
+Evaluation 43 has completed
+Initiating evaluation 51
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.51 results.out.51
+Waiting on completed jobs
+Evaluation 44 has completed
+Initiating evaluation 52
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.52 results.out.52
+Waiting on completed jobs
+Evaluation 45 has completed
+Initiating evaluation 53
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.53 results.out.53
+Waiting on completed jobs
+Evaluation 46 has completed
+Initiating evaluation 54
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.54 results.out.54
+Waiting on completed jobs
+Evaluation 47 has completed
+Initiating evaluation 55
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.55 results.out.55
+Waiting on completed jobs
+Evaluation 48 has completed
+Initiating evaluation 56
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.56 results.out.56
+Waiting on completed jobs
+Evaluation 50 has completed
+Initiating evaluation 57
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.57 results.out.57
+Waiting on completed jobs
+Evaluation 49 has completed
+Initiating evaluation 58
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.58 results.out.58
+Waiting on completed jobs
+Evaluation 51 has completed
+Initiating evaluation 59
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.59 results.out.59
+Waiting on completed jobs
+Evaluation 52 has completed
+Initiating evaluation 60
+nonblocking fork: python3 /home/user/piezo/dakota/driver.py params.in.60 results.out.60
+Waiting on completed jobs
+Evaluation 53 has completed
+Waiting on completed jobs
+Evaluation 55 has completed
+Waiting on completed jobs
+Evaluation 54 has completed
+Waiting on completed jobs
+Evaluation 56 has completed
+Waiting on completed jobs
+Evaluation 57 has completed
+Waiting on completed jobs
+Evaluation 58 has completed
+Waiting on completed jobs
+Evaluation 59 has completed
+Waiting on completed jobs
+Evaluation 60 has completed
+
+Active response data for evaluation 1:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.3698795190e-01 noise_in_uVrms
+                      3.7611360000e+01 power_mW
+                      1.2259799270e+03 swing_in_mVrms
+                      1.0325441270e-04 thd_nom_pct
+                      2.7708022260e-03 thd_max_pct
+                      1.0213769290e-02 thd_swing_pct
+                      4.7913507920e+00 vds_margin
+                      2.0204000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 2:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.5386723730e-01 noise_in_uVrms
+                      3.7700640000e+01 power_mW
+                      1.2257823380e+03 swing_in_mVrms
+                      8.6852998710e-05 thd_nom_pct
+                      2.7464834770e-03 thd_max_pct
+                      1.0056097200e-02 thd_swing_pct
+                      4.6888789800e+00 vds_margin
+                      2.0205400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 3:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8077960670e-01 noise_in_uVrms
+                      3.7322640000e+01 power_mW
+                      1.2285656250e+03 swing_in_mVrms
+                      1.3815162020e-04 thd_nom_pct
+                      3.1742183480e-03 thd_max_pct
+                      1.1704943070e-02 thd_swing_pct
+                      4.9636617290e+00 vds_margin
+                      2.0185700000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 4:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      4.9136571430e-01 noise_in_uVrms
+                      3.7783440000e+01 power_mW
+                      1.2217528470e+03 swing_in_mVrms
+                      6.3570516390e-05 thd_nom_pct
+                      2.2184621650e-03 thd_max_pct
+                      8.1477715610e-03 thd_swing_pct
+                      4.7711035690e+00 vds_margin
+                      2.0234000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5600000000e-02 flat_db
+
+
+Active response data for evaluation 5:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.0774815400e-01 noise_in_uVrms
+                      3.7388880000e+01 power_mW
+                      1.2307741310e+03 swing_in_mVrms
+                      1.4595593800e-04 thd_nom_pct
+                      3.4488633950e-03 thd_max_pct
+                      1.2687753110e-02 thd_swing_pct
+                      4.7811795440e+00 vds_margin
+                      2.0170100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 6:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.2042605060e-01 noise_in_uVrms
+                      3.7733040000e+01 power_mW
+                      1.2247384700e+03 swing_in_mVrms
+                      9.6692662060e-05 thd_nom_pct
+                      2.5999917970e-03 thd_max_pct
+                      9.5504482950e-03 thd_swing_pct
+                      4.7502686840e+00 vds_margin
+                      2.0212800000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 7:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.6018356500e-01 noise_in_uVrms
+                      3.7597680000e+01 power_mW
+                      1.2263469620e+03 swing_in_mVrms
+                      1.1341104240e-04 thd_nom_pct
+                      2.8236933650e-03 thd_max_pct
+                      1.0389199030e-02 thd_swing_pct
+                      4.7083433510e+00 vds_margin
+                      2.0201400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 8:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7482795680e-01 noise_in_uVrms
+                      3.7650060000e+01 power_mW
+                      1.2279434290e+03 swing_in_mVrms
+                      1.2239226580e-04 thd_nom_pct
+                      3.0135076540e-03 thd_max_pct
+                      1.1121118270e-02 thd_swing_pct
+                      4.6292185780e+00 vds_margin
+                      2.0190100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 9:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.6069161790e-01 noise_in_uVrms
+                      3.7657080000e+01 power_mW
+                      1.2270954890e+03 swing_in_mVrms
+                      1.0356478230e-04 thd_nom_pct
+                      2.8952672570e-03 thd_max_pct
+                      1.0695379070e-02 thd_swing_pct
+                      4.7426204260e+00 vds_margin
+                      2.0196100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 10:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.0255409560e-01 noise_in_uVrms
+                      3.7408320000e+01 power_mW
+                      1.2299383960e+03 swing_in_mVrms
+                      1.2839167060e-04 thd_nom_pct
+                      3.3056302400e-03 thd_max_pct
+                      1.2260585970e-02 thd_swing_pct
+                      4.8366908080e+00 vds_margin
+                      2.0176000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 11:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8152423660e-01 noise_in_uVrms
+                      3.7524600000e+01 power_mW
+                      1.2287353690e+03 swing_in_mVrms
+                      9.5998130930e-05 thd_nom_pct
+                      3.1553322430e-03 thd_max_pct
+                      1.1574684380e-02 thd_swing_pct
+                      4.8034965050e+00 vds_margin
+                      2.0184500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 12:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.5866636650e-01 noise_in_uVrms
+                      3.7622160000e+01 power_mW
+                      1.2256412230e+03 swing_in_mVrms
+                      8.4337198980e-05 thd_nom_pct
+                      2.7365540500e-03 thd_max_pct
+                      1.0071768310e-02 thd_swing_pct
+                      4.6964159980e+00 vds_margin
+                      2.0206400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5600000000e-02 flat_db
+
+
+Active response data for evaluation 13:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.3676382680e-01 noise_in_uVrms
+                      3.7635840000e+01 power_mW
+                      1.2250910290e+03 swing_in_mVrms
+                      1.1384945300e-04 thd_nom_pct
+                      2.6644915930e-03 thd_max_pct
+                      9.8032027410e-03 thd_swing_pct
+                      4.7519782940e+00 vds_margin
+                      2.0210300000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 14:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8555503590e-01 noise_in_uVrms
+                      3.7548900000e+01 power_mW
+                      1.2275617840e+03 swing_in_mVrms
+                      1.1701571510e-04 thd_nom_pct
+                      2.9902806460e-03 thd_max_pct
+                      1.1008122670e-02 thd_swing_pct
+                      4.7016766420e+00 vds_margin
+                      2.0192800000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 15:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.3739290320e-01 noise_in_uVrms
+                      3.7694700000e+01 power_mW
+                      1.2252038690e+03 swing_in_mVrms
+                      1.0018639380e-04 thd_nom_pct
+                      2.6593944450e-03 thd_max_pct
+                      9.7977596190e-03 thd_swing_pct
+                      4.7294359440e+00 vds_margin
+                      2.0209500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5600000000e-02 flat_db
+
+
+Active response data for evaluation 16:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.9666457850e-01 noise_in_uVrms
+                      3.7344240000e+01 power_mW
+                      1.2290324780e+03 swing_in_mVrms
+                      1.3971898430e-04 thd_nom_pct
+                      3.2101486020e-03 thd_max_pct
+                      1.1907640080e-02 thd_swing_pct
+                      4.8601630450e+00 vds_margin
+                      2.0182400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 17:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.2003601730e-01 noise_in_uVrms
+                      3.7650960000e+01 power_mW
+                      1.2244987880e+03 swing_in_mVrms
+                      1.0858704830e-04 thd_nom_pct
+                      2.5779508370e-03 thd_max_pct
+                      9.4954749670e-03 thd_swing_pct
+                      4.7796428710e+00 vds_margin
+                      2.0214500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 18:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8993722600e-01 noise_in_uVrms
+                      3.7530540000e+01 power_mW
+                      1.2293438120e+03 swing_in_mVrms
+                      1.4316669400e-04 thd_nom_pct
+                      3.2271087440e-03 thd_max_pct
+                      1.1859552940e-02 thd_swing_pct
+                      4.7501598440e+00 vds_margin
+                      2.0180200000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 19:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.4492414000e-01 noise_in_uVrms
+                      3.7848240000e+01 power_mW
+                      1.2272085140e+03 swing_in_mVrms
+                      1.0474916450e-04 thd_nom_pct
+                      2.8658468220e-03 thd_max_pct
+                      1.0562405890e-02 thd_swing_pct
+                      4.5369584750e+00 vds_margin
+                      2.0195300000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 20:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.6191905380e-01 noise_in_uVrms
+                      3.7600740000e+01 power_mW
+                      1.2260222720e+03 swing_in_mVrms
+                      1.1390633840e-04 thd_nom_pct
+                      2.7928094590e-03 thd_max_pct
+                      1.0252902990e-02 thd_swing_pct
+                      4.7002078470e+00 vds_margin
+                      2.0203700000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 21:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8342329680e-01 noise_in_uVrms
+                      3.7834020000e+01 power_mW
+                      1.2276041830e+03 swing_in_mVrms
+                      8.7920721440e-05 thd_nom_pct
+                      2.9150418040e-03 thd_max_pct
+                      1.0795972110e-02 thd_swing_pct
+                      4.4684347070e+00 vds_margin
+                      2.0192500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 22:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7052247250e-01 noise_in_uVrms
+                      3.7632240000e+01 power_mW
+                      1.2272791600e+03 swing_in_mVrms
+                      1.0274022320e-04 thd_nom_pct
+                      2.9212331630e-03 thd_max_pct
+                      1.0783247870e-02 thd_swing_pct
+                      4.6812444690e+00 vds_margin
+                      2.0194800000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 23:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.0314666000e-01 noise_in_uVrms
+                      3.8083500000e+01 power_mW
+                      1.2218935140e+03 swing_in_mVrms
+                      5.7760962220e-05 thd_nom_pct
+                      2.1875418280e-03 thd_max_pct
+                      8.0232499100e-03 thd_swing_pct
+                      4.4630666880e+00 vds_margin
+                      2.0233000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5600000000e-02 flat_db
+
+
+Active response data for evaluation 24:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.0557832860e-01 noise_in_uVrms
+                      3.7515780000e+01 power_mW
+                      1.2296269120e+03 swing_in_mVrms
+                      1.2691262870e-04 thd_nom_pct
+                      3.2577769560e-03 thd_max_pct
+                      1.1999809690e-02 thd_swing_pct
+                      4.7204412210e+00 vds_margin
+                      2.0178200000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 25:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.5736831410e-01 noise_in_uVrms
+                      3.7483560000e+01 power_mW
+                      1.2264034390e+03 swing_in_mVrms
+                      1.0830347430e-04 thd_nom_pct
+                      2.8650923220e-03 thd_max_pct
+                      1.0538507070e-02 thd_swing_pct
+                      4.8326588720e+00 vds_margin
+                      2.0201000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 26:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.4720274670e-01 noise_in_uVrms
+                      3.7684980000e+01 power_mW
+                      1.2270389800e+03 swing_in_mVrms
+                      9.9987660840e-05 thd_nom_pct
+                      2.8807169560e-03 thd_max_pct
+                      1.0644534760e-02 thd_swing_pct
+                      4.6877571240e+00 vds_margin
+                      2.0196500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 27:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7654542780e-01 noise_in_uVrms
+                      3.7515240000e+01 power_mW
+                      1.2266152490e+03 swing_in_mVrms
+                      1.0889410820e-04 thd_nom_pct
+                      2.8836277050e-03 thd_max_pct
+                      1.0605933200e-02 thd_swing_pct
+                      4.7515187090e+00 vds_margin
+                      2.0199500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 28:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7304282610e-01 noise_in_uVrms
+                      3.7462140000e+01 power_mW
+                      1.2265446420e+03 swing_in_mVrms
+                      8.7012615260e-05 thd_nom_pct
+                      2.8892860690e-03 thd_max_pct
+                      1.0615306150e-02 thd_swing_pct
+                      4.8317343470e+00 vds_margin
+                      2.0200000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 29:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.2877742610e-01 noise_in_uVrms
+                      3.7276200000e+01 power_mW
+                      1.2329014390e+03 swing_in_mVrms
+                      1.4569779190e-04 thd_nom_pct
+                      3.7357350820e-03 thd_max_pct
+                      1.3803686310e-02 thd_swing_pct
+                      4.8405675750e+00 vds_margin
+                      2.0155100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5300000000e-02 flat_db
+
+
+Active response data for evaluation 30:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7221127050e-01 noise_in_uVrms
+                      3.7711620000e+01 power_mW
+                      1.2288061030e+03 swing_in_mVrms
+                      1.0465780100e-04 thd_nom_pct
+                      3.0956144600e-03 thd_max_pct
+                      1.1433414290e-02 thd_swing_pct
+                      4.5820240760e+00 vds_margin
+                      2.0184000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 31:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.0758390680e-01 noise_in_uVrms
+                      3.7596600000e+01 power_mW
+                      1.2298675970e+03 swing_in_mVrms
+                      1.0088545270e-04 thd_nom_pct
+                      3.2493641370e-03 thd_max_pct
+                      1.2043528350e-02 thd_swing_pct
+                      4.6223498590e+00 vds_margin
+                      2.0176500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 32:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8519424770e-01 noise_in_uVrms
+                      3.7552680000e+01 power_mW
+                      1.2275476510e+03 swing_in_mVrms
+                      1.5511910300e-04 thd_nom_pct
+                      2.9750855530e-03 thd_max_pct
+                      1.1015193430e-02 thd_swing_pct
+                      4.7552961130e+00 vds_margin
+                      2.0192900000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 33:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.4297481580e-01 noise_in_uVrms
+                      3.7087920000e+01 power_mW
+                      1.2310008690e+03 swing_in_mVrms
+                      1.6138701060e-04 thd_nom_pct
+                      3.5715194160e-03 thd_max_pct
+                      1.3126380940e-02 thd_swing_pct
+                      4.9870534110e+00 vds_margin
+                      2.0168500000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 34:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.9799199210e-01 noise_in_uVrms
+                      3.7455660000e+01 power_mW
+                      1.2285090480e+03 swing_in_mVrms
+                      1.1604594360e-04 thd_nom_pct
+                      3.1310206120e-03 thd_max_pct
+                      1.1547335330e-02 thd_swing_pct
+                      4.7378197720e+00 vds_margin
+                      2.0186100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 35:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.4155191160e-01 noise_in_uVrms
+                      3.7754100000e+01 power_mW
+                      1.2263893190e+03 swing_in_mVrms
+                      9.1326043080e-05 thd_nom_pct
+                      2.8002397360e-03 thd_max_pct
+                      1.0250651920e-02 thd_swing_pct
+                      4.6380159310e+00 vds_margin
+                      2.0201100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 36:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.0320170020e-01 noise_in_uVrms
+                      3.7586340000e+01 power_mW
+                      1.2308024710e+03 swing_in_mVrms
+                      1.4515915430e-04 thd_nom_pct
+                      3.3656940940e-03 thd_max_pct
+                      1.2466219890e-02 thd_swing_pct
+                      4.6378677950e+00 vds_margin
+                      2.0169900000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 37:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.3551201890e-01 noise_in_uVrms
+                      3.7434780000e+01 power_mW
+                      1.2316813330e+03 swing_in_mVrms
+                      1.3173112350e-04 thd_nom_pct
+                      3.5379389630e-03 thd_max_pct
+                      1.3038573440e-02 thd_swing_pct
+                      4.7146008630e+00 vds_margin
+                      2.0163700000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 38:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.5948771200e-01 noise_in_uVrms
+                      3.7557720000e+01 power_mW
+                      1.2270107270e+03 swing_in_mVrms
+                      1.0847000890e-04 thd_nom_pct
+                      2.9176501590e-03 thd_max_pct
+                      1.0733585260e-02 thd_swing_pct
+                      4.7787026340e+00 vds_margin
+                      2.0196700000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 39:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.4081466300e-01 noise_in_uVrms
+                      3.7480860000e+01 power_mW
+                      1.2249923020e+03 swing_in_mVrms
+                      8.9189492600e-05 thd_nom_pct
+                      2.6683587950e-03 thd_max_pct
+                      9.8797691330e-03 thd_swing_pct
+                      4.8717173490e+00 vds_margin
+                      2.0211000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5600000000e-02 flat_db
+
+
+Active response data for evaluation 40:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8382376310e-01 noise_in_uVrms
+                      3.7491840000e+01 power_mW
+                      1.2295985990e+03 swing_in_mVrms
+                      1.1122387240e-04 thd_nom_pct
+                      3.2684844930e-03 thd_max_pct
+                      1.2013631570e-02 thd_swing_pct
+                      4.7889965900e+00 vds_margin
+                      2.0178400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 41:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.6108854300e-01 noise_in_uVrms
+                      3.7589940000e+01 power_mW
+                      1.2280848100e+03 swing_in_mVrms
+                      1.4331548290e-04 thd_nom_pct
+                      3.0469951180e-03 thd_max_pct
+                      1.1219204770e-02 thd_swing_pct
+                      4.7496873100e+00 vds_margin
+                      2.0189100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 42:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.1311770020e-01 noise_in_uVrms
+                      3.7395180000e+01 power_mW
+                      1.2294004270e+03 swing_in_mVrms
+                      1.3046592900e-04 thd_nom_pct
+                      3.2399932280e-03 thd_max_pct
+                      1.2022331040e-02 thd_swing_pct
+                      4.8300110460e+00 vds_margin
+                      2.0179800000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 43:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.6466442880e-01 noise_in_uVrms
+                      3.7597320000e+01 power_mW
+                      1.2266011280e+03 swing_in_mVrms
+                      9.9517823300e-05 thd_nom_pct
+                      2.8690859030e-03 thd_max_pct
+                      1.0522859340e-02 thd_swing_pct
+                      4.7256095470e+00 vds_margin
+                      2.0199600000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 44:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.5318643730e-01 noise_in_uVrms
+                      3.7711080000e+01 power_mW
+                      1.2276889860e+03 swing_in_mVrms
+                      8.7365593530e-05 thd_nom_pct
+                      2.9773411820e-03 thd_max_pct
+                      1.0916317760e-02 thd_swing_pct
+                      4.6780428130e+00 vds_margin
+                      2.0191900000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 45:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8902862740e-01 noise_in_uVrms
+                      3.7532700000e+01 power_mW
+                      1.2303349460e+03 swing_in_mVrms
+                      1.2548114620e-04 thd_nom_pct
+                      3.3410604630e-03 thd_max_pct
+                      1.2325277420e-02 thd_swing_pct
+                      4.7189616700e+00 vds_margin
+                      2.0173200000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+
+Active response data for evaluation 46:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8602337000e-01 noise_in_uVrms
+                      3.7438560000e+01 power_mW
+                      1.2286080590e+03 swing_in_mVrms
+                      1.0656934790e-04 thd_nom_pct
+                      3.1445277670e-03 thd_max_pct
+                      1.1622177820e-02 thd_swing_pct
+                      4.8633357270e+00 vds_margin
+                      2.0185400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 47:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7322667130e-01 noise_in_uVrms
+                      3.7492200000e+01 power_mW
+                      1.2277313890e+03 swing_in_mVrms
+                      1.0904102820e-04 thd_nom_pct
+                      3.0265702130e-03 thd_max_pct
+                      1.1162953310e-02 thd_swing_pct
+                      4.7788413740e+00 vds_margin
+                      2.0191600000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 48:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.2407843350e-01 noise_in_uVrms
+                      3.7636740000e+01 power_mW
+                      1.2261210810e+03 swing_in_mVrms
+                      1.0954167160e-04 thd_nom_pct
+                      2.7918879070e-03 thd_max_pct
+                      1.0269038860e-02 thd_swing_pct
+                      4.8147328850e+00 vds_margin
+                      2.0203000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 49:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.3809132830e-01 noise_in_uVrms
+                      3.7833480000e+01 power_mW
+                      1.2248512780e+03 swing_in_mVrms
+                      7.5686625010e-05 thd_nom_pct
+                      2.5894405010e-03 thd_max_pct
+                      9.5054638820e-03 thd_swing_pct
+                      4.5594302370e+00 vds_margin
+                      2.0212000000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5600000000e-02 flat_db
+
+
+Active response data for evaluation 50:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.6779461770e-01 noise_in_uVrms
+                      3.7656180000e+01 power_mW
+                      1.2279858420e+03 swing_in_mVrms
+                      1.0629680630e-04 thd_nom_pct
+                      3.0086810090e-03 thd_max_pct
+                      1.1124385300e-02 thd_swing_pct
+                      4.6364500340e+00 vds_margin
+                      2.0189800000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 51:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.5553558400e-01 noise_in_uVrms
+                      3.7736280000e+01 power_mW
+                      1.2265022790e+03 swing_in_mVrms
+                      1.3527209000e-04 thd_nom_pct
+                      2.8124962970e-03 thd_max_pct
+                      1.0348984950e-02 thd_swing_pct
+                      4.5839375700e+00 vds_margin
+                      2.0200300000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 52:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8821293550e-01 noise_in_uVrms
+                      3.7315440000e+01 power_mW
+                      1.2279858420e+03 swing_in_mVrms
+                      1.2355151560e-04 thd_nom_pct
+                      3.1011588350e-03 thd_max_pct
+                      1.1448534440e-02 thd_swing_pct
+                      4.9073238870e+00 vds_margin
+                      2.0189800000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 53:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.4159572390e-01 noise_in_uVrms
+                      3.7910340000e+01 power_mW
+                      1.2262057820e+03 swing_in_mVrms
+                      8.5252065150e-05 thd_nom_pct
+                      2.7370722220e-03 thd_max_pct
+                      1.0077953560e-02 thd_swing_pct
+                      4.5409949550e+00 vds_margin
+                      2.0202400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 54:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      6.9910377290e-01 noise_in_uVrms
+                      3.5314920000e+01 power_mW
+                      1.2342932660e+03 swing_in_mVrms
+                      2.5773548370e-04 thd_nom_pct
+                      4.7287407060e-03 thd_max_pct
+                      1.7434226740e-02 thd_swing_pct
+                      6.4718329610e+00 vds_margin
+                      2.0145300000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.7300000000e-02 flat_db
+
+
+Active response data for evaluation 55:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7102682620e-01 noise_in_uVrms
+                      3.7445220000e+01 power_mW
+                      1.2270954890e+03 swing_in_mVrms
+                      1.1573705650e-04 thd_nom_pct
+                      2.9573542040e-03 thd_max_pct
+                      1.0907343840e-02 thd_swing_pct
+                      4.8338731530e+00 vds_margin
+                      2.0196100000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 56:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.4370708100e-01 noise_in_uVrms
+                      3.7655100000e+01 power_mW
+                      1.2251474480e+03 swing_in_mVrms
+                      1.0263239300e-04 thd_nom_pct
+                      2.6748667040e-03 thd_max_pct
+                      9.8048764360e-03 thd_swing_pct
+                      4.7738781950e+00 vds_margin
+                      2.0209900000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 57:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.7736411040e-01 noise_in_uVrms
+                      3.7482840000e+01 power_mW
+                      1.2271943850e+03 swing_in_mVrms
+                      1.1765731420e-04 thd_nom_pct
+                      2.9579606970e-03 thd_max_pct
+                      1.0916524880e-02 thd_swing_pct
+                      4.7612530210e+00 vds_margin
+                      2.0195400000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 58:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.1726001550e-01 noise_in_uVrms
+                      3.7778760000e+01 power_mW
+                      1.2253167200e+03 swing_in_mVrms
+                      1.1106745030e-04 thd_nom_pct
+                      2.6625786670e-03 thd_max_pct
+                      9.8066650000e-03 thd_swing_pct
+                      4.6852907170e+00 vds_margin
+                      2.0208700000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 59:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.8230951420e-01 noise_in_uVrms
+                      3.7432260000e+01 power_mW
+                      1.2278444730e+03 swing_in_mVrms
+                      9.3446653290e-05 thd_nom_pct
+                      3.0554569910e-03 thd_max_pct
+                      1.1254612050e-02 thd_swing_pct
+                      4.8394586800e+00 vds_margin
+                      2.0190800000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5500000000e-02 flat_db
+
+
+Active response data for evaluation 60:
+Active set vector = { 1 1 1 1 1 1 1 1 1 1 }
+                      5.9369839950e-01 noise_in_uVrms
+                      3.7377000000e+01 power_mW
+                      1.2283393350e+03 swing_in_mVrms
+                      1.1151057900e-04 thd_nom_pct
+                      3.1263945670e-03 thd_max_pct
+                      1.1532118900e-02 thd_swing_pct
+                      4.8839181500e+00 vds_margin
+                      2.0187300000e+01 gain_db
+                      0.0000000000e+00 peak_db
+                     -2.5400000000e-02 flat_db
+
+<<<<< Function evaluation summary: 60 total (60 new, 0 duplicate)
+-----------------------------------------------------------------------------
+Statistics based on 60 samples:
+
+Sample moment statistics for each response function:
+                            Mean           Std Dev          Skewness          Kurtosis
+noise_in_uVrms  5.7098141593e-01  3.5221785138e-02  6.6532194016e-01  2.1307522358e+00
+      power_mW  3.7539723000e+01  3.3723460859e-01 -4.9342606860e+00  3.2678035916e+01
+swing_in_mVrms  1.2275450542e+03  2.2978291267e+00  2.6329096919e-01  1.0897301691e+00
+   thd_nom_pct  1.1352203795e-04  2.8493930916e-05  2.1701787797e+00  1.0197890479e+01
+   thd_max_pct  2.9973920475e-03  3.7032661985e-04  1.6423444071e+00  7.3682218201e+00
+ thd_swing_pct  1.1045682673e-02  1.3767047903e-03  1.5965237375e+00  7.1124503199e+00
+    vds_margin  4.7667030661e+00  2.4855669255e-01  5.5602225332e+00  3.8560268844e+01
+       gain_db  2.0192933333e+01  1.6255248609e-02 -2.5518904546e-01  1.0862365464e+00
+       peak_db  0.0000000000e+00  0.0000000000e+00  0.0000000000e+00 -3.0000000000e+00
+       flat_db -2.5501666667e-02  2.4528894526e-04 -6.8803364011e+00  5.1076266839e+01
+
+95% confidence intervals for each response function:
+                    LowerCI_Mean      UpperCI_Mean    LowerCI_StdDev     UpperCI_StdDev
+noise_in_uVrms  5.6188266401e-01  5.8008016784e-01  2.9855184432e-02  4.2958670698e-02
+      power_mW  3.7452606063e+01  3.7626839937e+01  2.8585153754e-01  4.1131221606e-01
+swing_in_mVrms  1.2269514620e+03  1.2281386464e+03  1.9477182120e+00  2.8025747244e+00
+   thd_nom_pct  1.0616127507e-04  1.2088280082e-04  2.4152426102e-05  3.4752962984e-05
+   thd_max_pct  2.9017265374e-03  3.0930575576e-03  3.1390145311e-04  4.5167328262e-04
+ thd_swing_pct  1.0690042114e-02  1.1401323232e-02  1.1669418589e-03  1.6791144317e-03
+    vds_margin  4.7024940638e+00  4.8309120683e+00  2.1068511629e-01  3.0315513717e-01
+       gain_db  2.0188734157e+01  2.0197132509e+01  1.3778502234e-02  1.9825908011e-02
+       peak_db  0.0000000000e+00  0.0000000000e+00  0.0000000000e+00  0.0000000000e+00
+       flat_db -2.5565031520e-02 -2.5438301813e-02  2.0791526242e-04  2.9916959019e-04
+
+
+At least one correlation coefficient is nan or inf. This commonly occurs when
+discrete variables (including histogram variables) are present, a response is
+completely insensitive to variables (response variance equal to 0), there are
+fewer samples than variables, or some samples are approximately collinear.
+
+Simple Correlation Matrix among all inputs and outputs:
+                     idss          vto       d_idss        d_vto          cpz         temp noise_in_uVrms     power_mW swing_in_mVrms  thd_nom_pct  thd_max_pct thd_swing_pct   vds_margin      gain_db      peak_db      flat_db 
+        idss  1.00000e+00 
+         vto  5.67288e-02  1.00000e+00 
+      d_idss  2.61048e-02 -1.55250e-02  1.00000e+00 
+       d_vto -7.43903e-03 -3.66439e-02 -1.94540e-02  1.00000e+00 
+         cpz  4.25624e-02 -1.73820e-02  1.90514e-02 -2.90780e-03  1.00000e+00 
+        temp -7.70705e-02 -1.95539e-03  5.09769e-03  4.28771e-02  4.34568e-02  1.00000e+00 
+noise_in_uVrms -7.99437e-01 -5.52300e-01 -3.96343e-02  1.01576e-02 -2.50808e-01 -1.23035e-01  1.00000e+00 
+    power_mW  8.10333e-01  9.24576e-02  7.67973e-02 -3.85529e-03  1.01408e-01 -1.05036e-01 -7.45275e-01  1.00000e+00 
+swing_in_mVrms -6.85096e-01 -5.58489e-01 -3.72926e-02 -2.82136e-03 -7.94433e-02 -4.28475e-01  9.32051e-01 -6.41005e-01  1.00000e+00 
+ thd_nom_pct -7.02316e-01 -2.89485e-01 -7.08983e-02  5.63548e-02  1.46479e-02 -1.11270e-01  7.64185e-01 -8.23556e-01  7.50930e-01  1.00000e+00 
+ thd_max_pct -7.63354e-01 -4.56597e-01 -6.12446e-02 -4.94019e-03 -1.01977e-01 -2.83595e-01  9.43343e-01 -8.24702e-01  9.60210e-01  8.43862e-01  1.00000e+00 
+thd_swing_pct -7.64010e-01 -4.59520e-01 -5.84024e-02 -3.72353e-03 -1.01287e-01 -2.85300e-01  9.44964e-01 -8.21816e-01  9.62126e-01  8.43929e-01  9.99689e-01  1.00000e+00 
+  vds_margin -7.03274e-01  1.29399e-01 -8.35271e-02 -2.44052e-03 -1.09495e-01  1.21533e-01  5.56821e-01 -9.64667e-01  4.55352e-01  7.34195e-01  6.78420e-01  6.74165e-01  1.00000e+00 
+     gain_db  6.84945e-01  5.58838e-01  3.69918e-02  2.72146e-03  7.92954e-02  4.28757e-01 -9.31944e-01  6.40414e-01 -9.99999e-01 -7.50597e-01 -9.59956e-01 -9.61878e-01 -4.54645e-01  1.00000e+00 
+     peak_db         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan 
+     flat_db  3.27290e-01 -4.23175e-02  1.36602e-01 -1.10247e-02  1.44891e-01 -3.05716e-01 -3.10701e-01  7.82389e-01 -1.83737e-01 -5.37346e-01 -4.36323e-01 -4.30563e-01 -8.57483e-01  1.82843e-01         -nan  1.00000e+00 
+
+Partial Correlation Matrix between input and output:
+             noise_in_uVrms     power_mW swing_in_mVrms  thd_nom_pct  thd_max_pct thd_swing_pct   vds_margin      gain_db      peak_db      flat_db 
+        idss -9.82843e-01  8.09892e-01 -9.73599e-01 -7.36939e-01 -9.07694e-01 -9.10621e-01 -7.16456e-01  9.73980e-01         -nan  3.19932e-01 
+         vto -9.62456e-01  8.51825e-02 -9.55353e-01 -3.61000e-01 -7.64311e-01 -7.71950e-01  2.37781e-01  9.56050e-01         -nan -6.25250e-02 
+      d_idss -1.53890e-01  9.63230e-02 -1.49433e-01 -8.64628e-02 -1.27744e-01 -1.21928e-01 -9.01621e-02  1.48801e-01         -nan  1.42593e-01 
+       d_vto -5.54437e-02  1.24822e-02 -4.36635e-02  7.52815e-02 -3.51813e-02 -3.21959e-02 -8.88979e-03  4.33388e-02         -nan  5.08091e-03 
+         cpz -8.34151e-01  1.19137e-01 -2.28190e-01  7.58451e-02 -1.71676e-01 -1.72683e-01 -1.14696e-01  2.29049e-01         -nan  1.58373e-01 
+        temp -7.67531e-01 -8.08374e-02 -9.47804e-01 -2.55285e-01 -6.94440e-01 -7.02692e-01  1.04419e-01  9.48603e-01         -nan -3.11517e-01 
+
+Simple Rank Correlation Matrix among all inputs and outputs:
+                     idss          vto       d_idss        d_vto          cpz         temp noise_in_uVrms     power_mW swing_in_mVrms  thd_nom_pct  thd_max_pct thd_swing_pct   vds_margin      gain_db      peak_db      flat_db 
+        idss  1.00000e+00 
+         vto  3.09530e-02  1.00000e+00 
+      d_idss  2.44512e-02  8.32453e-02  1.00000e+00 
+       d_vto  5.27924e-02 -1.28925e-02 -3.35093e-02  1.00000e+00 
+         cpz  3.97888e-02 -4.86246e-02  1.45596e-02  1.76160e-02  1.00000e+00 
+        temp -4.46235e-02 -3.63434e-02  2.73409e-02  2.65074e-02  4.23451e-02  1.00000e+00 
+noise_in_uVrms -7.58544e-01 -5.27424e-01 -7.85218e-02 -8.66907e-03 -2.73243e-01 -1.91609e-01  1.00000e+00 
+    power_mW  9.92442e-01  1.72826e-02  3.16199e-02  4.50125e-02  4.33454e-02  1.93943e-02 -7.64768e-01  1.00000e+00 
+swing_in_mVrms -6.23079e-01 -5.21298e-01 -1.00697e-01 -6.85765e-02 -1.30595e-01 -4.70060e-01  9.19475e-01 -6.48337e-01  1.00000e+00 
+ thd_nom_pct -6.13281e-01 -3.04307e-01 -6.77410e-02  2.54515e-02  1.53320e-01 -1.87941e-01  6.53070e-01 -6.20339e-01  6.50088e-01  1.00000e+00 
+ thd_max_pct -7.02473e-01 -4.66463e-01 -9.00250e-02 -6.42401e-02 -1.34482e-01 -4.29397e-01  9.37483e-01 -7.26146e-01  9.90858e-01  6.72131e-01  1.00000e+00 
+thd_swing_pct -7.02695e-01 -4.67352e-01 -9.31370e-02 -7.58544e-02 -1.25646e-01 -4.29453e-01  9.38594e-01 -7.25924e-01  9.91497e-01  6.77299e-01  9.97944e-01  1.00000e+00 
+  vds_margin -7.87719e-01  4.97694e-01  1.13921e-02 -3.50097e-02 -6.72409e-03 -1.97833e-02  3.30814e-01 -8.02612e-01  2.48020e-01  3.66213e-01  3.36760e-01  3.37038e-01  1.00000e+00 
+     gain_db  6.23079e-01  5.21298e-01  1.00697e-01  6.85765e-02  1.30595e-01  4.70060e-01 -9.19475e-01  6.48337e-01 -1.00000e+00 -6.50088e-01 -9.90858e-01 -9.91497e-01 -2.48020e-01  1.00000e+00 
+     peak_db         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan         -nan 
+     flat_db -2.63092e-01 -3.79527e-01  1.44784e-01 -1.26847e-02  6.88597e-02 -5.22990e-01  5.31897e-01 -2.81090e-01  6.19877e-01  3.89232e-01  6.00234e-01  6.02753e-01 -7.95480e-03 -6.19877e-01         -nan  1.00000e+00 
+
+Partial Rank Correlation Matrix between input and output:
+             noise_in_uVrms     power_mW swing_in_mVrms  thd_nom_pct  thd_max_pct thd_swing_pct   vds_margin      gain_db      peak_db      flat_db 
+        idss -9.63000e-01  9.94585e-01 -9.10359e-01 -6.76784e-01 -9.36838e-01 -9.36883e-01 -9.29365e-01  9.10359e-01         -nan -3.91085e-01 
+         vto -9.29236e-01 -1.12919e-01 -8.79309e-01 -3.83344e-01 -8.70708e-01 -8.70971e-01  8.52712e-01  8.79309e-01         -nan -5.15410e-01 
+      d_idss -2.55695e-02  5.94455e-02 -9.55933e-02 -3.40750e-02 -7.67347e-02 -9.04202e-02 -3.66138e-02  9.55933e-02         -nan  2.85952e-01 
+       d_vto  1.63412e-01 -8.82131e-02 -9.81176e-02  8.39727e-02 -7.36777e-02 -1.18521e-01  4.40780e-02  9.81176e-02         -nan  2.57845e-02 
+         cpz -7.80551e-01  5.05923e-03 -3.58705e-01  2.47978e-01 -3.82261e-01 -3.54641e-01  1.61645e-01  3.58705e-01         -nan  1.20240e-01 
+        temp -7.46769e-01  5.20875e-01 -8.74672e-01 -3.26332e-01 -8.74048e-01 -8.74184e-01 -1.20817e-01  8.74672e-01         -nan -6.41514e-01 
+
+-----------------------------------------------------------------------------
+
+<<<<< Iterator random_sampling completed.
+<<<<< Environment execution completed.
+DAKOTA execution time in seconds:
+  Total CPU        =   0.065576 [parent =   0.065573, child =      3e-06]
+  Total wall clock =    41.5116

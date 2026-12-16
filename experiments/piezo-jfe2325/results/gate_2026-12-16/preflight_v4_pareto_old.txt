@@ -1,0 +1,31 @@
+
+== PREFLIGHT  v4_pareto.in  (optimization, sim v4) ==
+  spec            metric              limit               measured by v4  in Dakota                              self-test  status
+  --------------  ------------------  ------------------  --------------  -------------------------------------  ---------  ----------------------------------------------------------------------------------------
+  rails           vs                  = 18 V              yes             checked here                           ok         CHECKED
+  no_rg           rg_count            = 0                 yes             checked here                           ok         CHECKED
+  not_ground_ref  pz_conn_ok          = 1                 yes             checked here                           ok         CHECKED
+  low60           low60_db            >= -3 dB            yes             constraint low60_db_min                ok         CHECKED
+  thd_nom         thd_nom_pct         <= 0.01 %           yes             constraint thd_nom_pct_max             ok         CHECKED
+  thd_max         thd_max_pct         <= 0.1 %            yes             constraint thd_max_pct_max             ok         CHECKED
+  thd_swing       thd_swing_pct       <= 0.1 %            yes             constraint thd_swing_pct_max           ok         CHECKED
+  noise           noise_in_uVrms      NONE                yes             objective (Dakota maps the trade-off)  ok         EXPLORED: objective, no limit yet
+  power           power_mW            NONE                yes             objective (Dakota maps the trade-off)  ok         EXPLORED: objective, no limit yet
+  gain_lo         gain_db             NONE (suggest 19)   yes             constraint gain_db_min                 ok         BLOCKED: no limit from you
+  gain_hi         gain_db             NONE (suggest 21)   yes             constraint gain_db_max                 ok         BLOCKED: no limit from you
+  flat20k         flat_db             NONE (suggest -1)   yes             constraint flat_db_min                 ok         BLOCKED: no limit from you
+  peak            peak_db             NONE (suggest 1)    yes             constraint peak_db_max                 ok         BLOCKED: no limit from you
+  swing           swing_in_mVrms      NONE                yes             objective (Dakota maps the trade-off)  ok         EXPLORED: objective, no limit yet
+  hum             hum_in_uV           NONE                yes             objective (Dakota maps the trade-off)  ok         EXPLORED: objective, no limit yet
+  cap_max         c_max_uF            NONE (suggest 47)   yes             constraint c_max_uF_max                ok         BLOCKED: no limit from you
+  vds_margin      vds_margin          NONE (suggest 0.5)  yes             constraint vds_margin_min              ok         BLOCKED: no limit from you
+  pm              pm_min_deg          NONE (suggest 45)   NO              NO                                     ok         BLOCKED: no limit from you; v4 does not measure it; no constraint pm_min_deg_min
+  gm              gm_db               NONE (suggest 6)    NO              NO                                     ok         BLOCKED: no limit from you; v4 does not measure it; no constraint gm_db_min
+  cl_peak         cl_lf_peak_db       NONE (suggest 1)    NO              NO                                     ok         BLOCKED: no limit from you; v4 does not measure it; no constraint cl_lf_peak_db_max
+  kick            kick_decay_max      NONE (suggest 0.3)  NO              NO                                     ok         BLOCKED: no limit from you; v4 does not measure it; no constraint kick_decay_max_max
+  overshoot       step_overshoot_pct  NONE (suggest 10)   NO              NO                                     ok         BLOCKED: no limit from you; v4 does not measure it; no constraint step_overshoot_pct_max
+  clip_hf         clip_hf_v           NONE (suggest 0.5)  -               -                                      -          SKIPPED: not applied to optimization runs
+  recover         recover_s           NONE (suggest 1)    -               -                                      -          SKIPPED: not applied to optimization runs
+  startup         start_settle_s      NONE (suggest 3)    yes             constraint start_settle_s_max          ok         BLOCKED: no limit from you
+
+REFUSED: 12 spec(s) block this run: gain_lo, gain_hi, flat20k, peak, cap_max, vds_margin, pm, gm, cl_peak, kick, overshoot, startup

@@ -1,0 +1,37 @@
+# Fly.io app for the Dakota job broker (spot/fly/broker.py).
+# Only the broker is deployed from this file, as ONE Machine (deploy with
+# --ha=false: two brokers would each hold half the queue). The workers are
+# separate Machines that spot/fly/fleet.sh starts from the same image.
+# `app` is set by fleet.sh from $PZ_FLY_APP; the region by $PZ_FLY_REGION;
+# the image is built from spot/fly/Dockerfile with the repository root as context.
+app = "pz-sim"
+primary_region = "iad"
+
+[env]
+  PZ_LEASE_S = "30"
+  PZ_BROKER_IDLE_S = "900"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # the proxy starts the broker on the first request and stops it when
+  # nothing has talked to it for a while; the broker also exits by itself
+  # after 15 idle minutes
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 400
+    hard_limit = 500
+
+[[http_service.checks]]
+  grace_period = "10s"
+  interval = "30s"
+  method = "GET"
+  path = "/healthz"
+  timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

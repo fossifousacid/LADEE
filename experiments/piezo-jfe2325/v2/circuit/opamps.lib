@@ -1,0 +1,12 @@
+* =====================================================================
+*  One pin order for every op amp in v2:   INP INN VP VN OUT
+*  so a front end can swap OPA1611 <-> AD797 by changing one word.
+*  The models themselves are the vendors' files in models/vendor/.
+* =====================================================================
+.SUBCKT OPAMP_OPA1611 INP INN VP VN OUT
+XU INP INN VP VN OUT OPA1611          ; TI pins: IN+ IN- VCC VEE OUT
+.ENDS OPAMP_OPA1611
+
+.SUBCKT OPAMP_AD797 INP INN VP VN OUT
+XU INP INN VP VN OUT COMP AD797       ; ADI pins: +IN -IN V+ V- OUT COMP
+.ENDS OPAMP_AD797                     ; COMP (decompensation) left open

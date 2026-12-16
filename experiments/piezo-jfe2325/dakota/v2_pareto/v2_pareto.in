@@ -1,0 +1,74 @@
+# =====================================================================
+#  v2: multi-objective design of the composite (T2) audio front end
+#
+#  Two objectives, both worst case over the corners in corners_v2.json:
+#    minimize  input-referred noise, 20 Hz..20 kHz, unweighted [uV rms]
+#    minimize  power [mW]
+#  subject to (every corner):
+#    THD at 50 mV rms, 1 kHz              <= 0.01 %
+#    THD at 300 mV rms, 1 kHz and 10 kHz  <= 0.1 %
+#    JFET VDS - VDSsat                    >= 0.5 V
+#    gain 19..21 dB, flat within 1 dB 20 Hz..20 kHz, peaking <= 1 dB
+#  The limits on level, gain and corners are MY defaults (see v2/README.md).
+#
+#  Design space (6 knobs):
+#    n_jfet  1 or 2 JFE2325 channels in parallel
+#    vs      split supply +-vs                      5 .. 15 V
+#    rd_k    JFET drain resistor                    1 .. 12 kohm
+#    rs1     feedback shunt (RF = 9 * rs1)          5 .. 200 ohm
+#    cc_p    loop compensation                      5 .. 220 pF
+#    rdc_k   op-amp DC feedback                     100 .. 3000 kohm
+#  Op amp: OPA1611 (TI model). The AD797 model can't run these transients.
+#
+#  JEGA's MOGA evaluates a whole generation at once, so up to
+#  evaluation_concurrency jobs (x3 corners) are in flight on the fleet.
+#  run:  PZ_SIM=v2 dakota/run_study.sh v2_pareto spotsim
+# =====================================================================
+environment
+  tabular_data
+    tabular_data_file = 'v2_pareto.dat'
+method
+  moga
+    seed = 20261215
+    population_size = 32
+    max_iterations = 18
+    max_function_evaluations = 600
+    initialization_type unique_random
+    crossover_type shuffle_random
+      num_parents = 2  num_offspring = 2
+      crossover_rate = 0.8
+    mutation_type replace_uniform
+      mutation_rate = 0.15
+    fitness_type domination_count
+    replacement_type below_limit = 6
+      shrinkage_fraction = 0.9
+    convergence_type metric_tracker
+      percent_change = 0.02  num_generations = 8
+    final_solutions = 40
+variables
+  discrete_design_range = 1
+    descriptors   'n_jfet'
+    lower_bounds   1
+    upper_bounds   2
+  continuous_design = 5
+    descriptors    'vs'   'rd_k'  'rs1'  'cc_p'  'rdc_k'
+    lower_bounds    5      1       5      5       100
+    upper_bounds    15     12      200    220     3000
+interface
+  fork
+    analysis_drivers = 'python3 ../driver.py --corners ../corners_v2.json'
+    parameters_file = 'params.in'
+    results_file    = 'results.out'
+    file_tag
+  asynchronous evaluation_concurrency = 8
+  failure_capture recover = 99 9999 99 99 -9 99 -99 0 99
+responses
+  objective_functions = 2
+  nonlinear_inequality_constraints = 7
+    lower_bounds  -1e30  -1e30   0.5   -1e30  -1.0  19.0  -1e30
+    upper_bounds   0.01   0.1    1e30   1.0    1e30  1e30  21.0
+  descriptors 'noise_in_uVrms_max' 'power_mW_max'
+              'thd_nom_pct_max' 'thd_max_pct_max' 'vds_margin_min'
+              'peak_db_max' 'flat_db_min' 'gain_db_min' 'gain_db_max'
+  no_gradients
+  no_hessians

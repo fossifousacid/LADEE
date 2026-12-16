@@ -1,0 +1,30 @@
+* =====================================================================
+*  T0  DIFFERENTIAL (the v1 topology, now with real op amps)
+*
+*   piezo floats between the two gates; each JFET is a common-source
+*   stage with its own RD; drains are AC-coupled into a three-op-amp
+*   instrumentation amplifier.  Two JFETs in SERIES with the signal:
+*   their noise powers add, so input noise is sqrt(2) x one JFET.
+* =====================================================================
+CPZ   PZ    G1   {cpz}
+RPZ   G1    G2   {rpz}
+XJ1   G1 0  D1  JFE2325P  beta={beta1} vto={vto1}
+XJ2   G2 0  D2  JFE2325P  beta={beta2} vto={vto2}
+RD1   VP D1     {rd}
+RD2   VP D2     {rd}
+C1    D1  A1    {cd}
+C2    D2  A2    {cd}
+RB1   A1  0     1Meg
+RB2   A2  0     1Meg
+XU1   A1  FB1   VP VN O1   OPAMP     ; INA input buffer, side 1
+XU2   A2  FB2   VP VN O2   OPAMP     ; INA input buffer, side 2
+RF1   O1  FB1   {rfi}
+RF2   O2  FB2   {rfi}
+RG    FB1 FB2   {rgi}                ; gain = 1 + 2*RF/RG
+XU3   DP  DN    VP VN OUT  OPAMP     ; difference stage, unity
+R3    O1  DN    1k
+R4    DN  OUT   1k
+R5    O2  DP    1k
+R6    DP  0     1k
+CVP   VP  0  10u
+CVN   VN  0  10u

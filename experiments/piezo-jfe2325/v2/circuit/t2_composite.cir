@@ -1,0 +1,38 @@
+* =====================================================================
+*  T2  COMPOSITE FEEDBACK FRONT END  (single-ended piezo, JFETs in parallel)
+*
+*   piezo -> JFET gates (G)                 input, high impedance
+*   JFET drains (D) -> CD -> op-amp IN-     op amp holds D at AC ground
+*   op amp OUT -> RF -> JFET sources (S)    overall feedback
+*   S -> RS1 -> GND                         gain = 1 + RF/RS1
+*
+*   The JFETs only see the small error voltage between G and S, so
+*   their square-law distortion is divided by the loop gain. Noise is
+*   set by the JFETs, RD and RS1||RF; the op amp's own noise is divided
+*   by gm*RD and barely shows.
+*
+*   Supply: split, +VS / -VS. Ground is the signal reference.
+*   Built-in gate diodes bias the gates near the sources: no gate resistor.
+* =====================================================================
+* ---------- piezo sensor (in the testbench as VPZ PZ 0 ...)
+CPZ   PZ    G    {cpz}          ; piezo capacitance
+RPZ   PZ    G    {rpz}          ; piezo leakage
+
+* ---------- input pair: both JFE2325 channels in parallel
+XJ1   G  S  D   JFE2325P  beta={beta1} vto={vto1}   ; channel 1
+XJ2   G  S  D   JFE2325P  beta={beta2} vto={vto2}   ; channel 2  ;N2
+RD    VP D      {rd}            ; drain load
+
+* ---------- op amp: transimpedance stage, IN- is a virtual ground
+CD    D   INN   {cd}            ; couples drain current into IN-
+XU1   0   INN   VP  VN  OUT  OPAMP   ; IN+ grounded
+RDC   OUT INN   {rdc}           ; DC feedback for the op amp
+CC    OUT INN   {cc}            ; sets loop bandwidth (compensation)
+
+* ---------- overall feedback: gain = 1 + RF/RS1
+RF    OUT S     {(gain-1)*rs1}
+RS1   S   0     {rs1}
+
+* ---------- supply decoupling
+CVP   VP  0  10u
+CVN   VN  0  10u

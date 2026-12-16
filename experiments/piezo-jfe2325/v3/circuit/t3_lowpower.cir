@@ -1,0 +1,53 @@
+* =====================================================================
+*  T3  LOW-POWER COMPOSITE FRONT END  (battery, split supply +-VS)
+*
+*   Same signal path as v2's T2:
+*   piezo -> JFET gates (G)                 input, high impedance
+*   JFET drains (D) -> CD -> op-amp IN-     op amp holds D at AC ground
+*   op amp OUT -> RF -> FB -> CS -> S       overall feedback
+*   FB -> RS1 -> CG -> GND                  gain = 1 + RF/(RS1 || RB)
+*
+*   New in v3, the bias:
+*   RG   holds the gates at 0 V DC (v2 relied on the piezo's leakage).
+*   RB   the only DC path out of the sources (self-bias):
+*          V(S) = I * RB,   VGS = -I * RB   (gates at ~0 V)
+*        so RB sets the JFET current below IDSS. CS and CG keep the
+*        feedback network out of the DC path: RF and RS1 can be sized for
+*        the op amp's drive without changing the bias, and the op amp's
+*        output offset (its input bias current x RDC, about 0.1-0.3 V)
+*        can't push a DC current through a low RF + RS1 and drain the
+*        battery.
+*        Limit: the JFE2325 has a built-in diode from source to gate. Once
+*        the gate sits more than ~0.25 V below the source it conducts and
+*        adds shot noise, so the current can't usefully go below about
+*        0.6 x IDSS per channel.
+*   RD   sets the drain DC voltage:  V(D) = VS - I * RD.
+* =====================================================================
+* ---------- piezo sensor (in the testbench as VPZ PZ 0 ...)
+CPZ   PZ    G    {cpz}          ; piezo capacitance
+RPZ   PZ    G    {rpz}          ; piezo leakage
+
+* ---------- gate DC reference
+RG    G     0    {rg}           ; holds the gates at 0 V DC
+
+* ---------- input pair: JFE2325 channels in parallel
+XJ1   G  S  D   JFE2325P  beta={beta1} vto={vto1}   ; channel 1
+XJ2   G  S  D   JFE2325P  beta={beta2} vto={vto2}   ; channel 2  ;N2
+RD    VP D      {rd}            ; drain load, sets V(D)
+RB    S  0      {rb}            ; source bias: sets the JFET current
+
+* ---------- op amp: transimpedance stage, IN- is a virtual ground
+CD    D   INN   {cd}            ; couples drain current into IN-
+XU1   0   INN   VP  VN  OUT  OPAMP   ; IN+ grounded
+RDC   OUT INN   {rdc}           ; DC feedback for the op amp
+CC    OUT INN   {cc}            ; sets loop bandwidth (compensation)
+
+* ---------- overall feedback: gain = 1 + RF/(RS1 || RB), RB via CS
+RF    OUT FB    {(gain-1)*rs1*rb/(rs1+rb)}   ; gain = 1 + RF/(RS1 || RB)
+RS1   FB  FG    {rs1}
+CG    FG  0     {cg}            ; DC block: no DC current through RF + RS1
+CS    FB  S     {cs}            ; feedback to the sources, DC blocked
+
+* ---------- supply decoupling
+CVP   VP  0  10u
+CVN   VN  0  10u

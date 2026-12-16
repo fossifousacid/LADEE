@@ -1,0 +1,25 @@
+** sch_path: /home/user/piezo/v4/schematic/t4c_cascode.sch
+**.subckt t4c_cascode
+VPZ PZ PZC DC 0 AC 1
+CPZ PZ G {cpz}
+RPZ PZ G {rpz}
+CCOLD PZC 0 {c_cold}
+RCOLD PZC 0 {r_cold}
+XJ1 G S DJ JFE2325P beta={beta1} vto={vto1}
+XQC D VB DJ BC848B_Q
+RD VP D {rd}
+RS1 S 0 {rs1}
+XJ2 G S DJ JFE2325P beta={beta2} vto={vto2}
+CD D INN {cd}
+XU1 0 INN VP VN OUT OPAMP_OPA1692
+RDC INN OUT {rdc}
+CC INN OUT {cc}
+RISO OUT OUTX {riso}
+RF S OUT {rf}
+CVP VP 0 10u
+CVN VN 0 10u
+RB1 VP VB {1e5*(vs-vcasc)/vcasc}
+RB2 VB 0 100k
+CB VB 0 10u
+**.ends
+.end

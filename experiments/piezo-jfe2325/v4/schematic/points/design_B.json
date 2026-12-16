@@ -1,0 +1,16 @@
+{
+ "schematic": {
+  "rd": "12k",
+  "rs1": "15.4",
+  "rf": "139",
+  "cc": "40.9p",
+  "rdc": "250k",
+  "cd": "278n",
+  "vcasc": "3.39",
+  "rb1": "431k",
+  "n": "2",
+  "riso": "49.9",
+  "title": "DESIGN B (lowest noise)",
+  "title_note": "Pareto point B = Dakota run 4, eval 757: 0.84 uV noise, 52.4 mW, 393 mV swing"
+ }
+}

@@ -1,0 +1,36 @@
+* =====================================================================
+*  T4b  LOW-POWER FRONT END, NO GATE RESISTOR, DC-COUPLED FEEDBACK  (+-VS)
+*
+*   piezo -> JFET gates (G)                 input, high impedance
+*   JFET drains (D) -> CD -> op-amp IN-     op amp holds D at AC ground
+*   op amp OUT -> RF -> S                   overall feedback, DC coupled
+*   S -> RS1 -> GND                         gain = 1 + RF/RS1
+*   OUT -> RISO -> OUTX                     output connector
+*
+*   Why no CS, CG or RB: with no gate resistor the gate floats and follows
+*   the source, so the source's DC level doesn't set the JFET current (the
+*   JFET runs at the current where its gate leakage balances, near IDSS).
+*   The JFET current simply flows to ground through RS1, so the sources sit
+*   at I * RS1 (tens of mV) and the op amp output stays at 0 V (RDC loop).
+*   CD is the only coupling capacitor; it sits at RD's impedance (kilohms),
+*   not at a 50 ohm node.
+*   RD sets the drain DC voltage:  V(D) = VS - I * RD.
+* =====================================================================
+CPZ   PZ    G    {cpz}          ; piezo capacitance
+RPZ   PZ    G    {rpz}          ; piezo leakage (sensor, not a board part)
+
+XJ1   G  S  D   JFE2325P  beta={beta1} vto={vto1}   ; channel 1
+XJ2   G  S  D   JFE2325P  beta={beta2} vto={vto2}   ; channel 2  ;N2
+RD    VP D      {rd}            ; drain load
+
+CD    D   INN   {cd}            ; couples drain current into IN-
+XU1   0   INN   VP  VN  OUT  OPAMP   ; IN+ grounded
+RDC   OUT INN   {rdc}           ; DC feedback for the op amp
+CC    OUT INN   {cc}            ; loop compensation
+
+RF    OUT S     {rf}            ; feedback, DC coupled
+RS1   S   0     {rs1}           ; gain = 1 + RF/RS1; carries the JFET current
+RISO  OUT OUTX  {riso}
+
+CVP   VP  0  10u
+CVN   VN  0  10u

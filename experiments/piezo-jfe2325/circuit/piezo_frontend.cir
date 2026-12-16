@@ -1,0 +1,61 @@
+* =====================================================================
+*  PIEZO FRONT END on TI JFE2325 (dual matched N-JFET)
+*  Hand-written netlist. It matches schematic/piezo_frontend.sch net for
+*  net (checked by scripts/check_netlist_match.py). Node names are the
+*  net labels on the drawing.
+*
+*  Signal flow  (left to right on the schematic)
+*
+*   piezo  ->  JFE2325 pair  ->  AC coupling  ->  INA (U1,U2,U3)  ->  OUT
+*  (PZ_P,PZ_N)  (D1,D2)          (A1,A2)          (O1,O2)
+*
+*  The piezo floats between the two gates, so the pair amplifies the
+*  DIFFERENCE between its terminals; pickup common to both is rejected.
+*  The JFE2325's built-in gate diodes bias each gate at ~0 V, so no gate
+*  resistors are needed (datasheet sec. 7.1.1).
+*
+*  Needs: models/jfe2325_fitted.lib, models/opamp_generic.lib, and a
+*  params file (circuit/params_default.sp or a Dakota-written one).
+* =====================================================================
+
+* ---------- piezo sensor model (not on the PCB; the thing we measure)
+*   VPZ is the sensor's open-circuit voltage; it is placed in the
+*   testbench so each analysis can drive it differently.
+*   VPZ  PZ_INT PZ_N  <stimulus>
+CPZ   PZ_INT PZ_P   {cpz}            ; piezo capacitance
+RPZ   PZ_P   PZ_N   {rpz}            ; piezo leakage
+
+* ---------- stage 1: JFE2325, two common-source amplifiers
+*            (one package: channel 1 = XJ1, channel 2 = XJ2)
+XJ1   D1  PZ_P  0   JFE2325_CH  idss={idss1} vto={vto1} kf={kf}
+XJ2   D2  PZ_N  0   JFE2325_CH  idss={idss2} vto={vto2} kf={kf}
+RD1   VCC D1    {rd}             ; drain load, channel 1
+RD2   VCC D2    {rd}             ; drain load, channel 2
+
+* ---------- AC coupling: block the ~2.4 V drain DC, re-bias at VREF
+C1    D1  A1    {cc}
+C2    D2  A2    {cc}
+RB1   A1  VREF  {rbias}
+RB2   A2  VREF  {rbias}
+
+* ---------- stage 2: three-op-amp instrumentation amplifier
+*            gain(stage 2) = 1 + 2*rf/rg   (unity difference stage)
+XU1   A1  FB1  O1  VCC 0  OPAMP_GENERIC   ; input buffer +, side 1
+XU2   A2  FB2  O2  VCC 0  OPAMP_GENERIC   ; input buffer +, side 2
+RF1   O1  FB1   {rf}
+RF2   O2  FB2   {rf}
+RG    FB1 FB2   {rg}                      ; one resistor sets the gain
+XU3   DP  DN   OUT VCC 0  OPAMP_GENERIC   ; difference stage
+R3    O1  DN    10k
+R4    DN  OUT   10k
+R5    O2  DP    10k
+R6    DP  VREF  10k
+
+* ---------- mid-supply reference, buffered
+RV1   VCC   VREF_DIV  100k
+RV2   VREF_DIV 0      100k
+CV    VREF_DIV 0      10u
+XU4   VREF_DIV VREF VREF VCC 0 OPAMP_GENERIC   ; unity-gain buffer
+
+* ---------- supply decoupling
+CVCC  VCC 0  10u

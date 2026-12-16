@@ -1,0 +1,656 @@
+{
+ "version": 1,
+ "specs": [
+  {
+   "id": "rails",
+   "what": "Split supply is +/-18 V",
+   "metric": "vs",
+   "sense": "eq",
+   "unit": "V",
+   "limit": 18.0,
+   "source": "user: \"Aim for rails running at +- 18 volts for now\"",
+   "proposed": null,
+   "sims": [
+    "design"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "vs": 15.0
+    },
+    "min_gap": 1.0
+   },
+   "note": ""
+  },
+  {
+   "id": "no_rg",
+   "what": "No gate resistor: no resistor from the gate to anything but the piezo",
+   "metric": "rg_count",
+   "sense": "eq",
+   "unit": "",
+   "limit": 0,
+   "source": "user: \"the WHOLE POINT of this part is that you dont need a ... resistor\"",
+   "proposed": null,
+   "sims": [
+    "design"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "inj_rg": 1000000000.0
+    },
+    "min_gap": 1
+   },
+   "note": ""
+  },
+  {
+   "id": "not_ground_ref",
+   "what": "Piezo not ground referenced (floating or bootstrapped)",
+   "metric": "pz_conn_ok",
+   "sense": "eq",
+   "unit": "",
+   "limit": 1,
+   "source": "user: \"because its a piezo, the signal shouldnt be referenced to ground\"",
+   "proposed": null,
+   "sims": [
+    "design"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "pz_conn": 0
+    },
+    "min_gap": 1
+   },
+   "note": ""
+  },
+  {
+   "id": "low60",
+   "what": "Response at 60 Hz relative to 1 kHz",
+   "metric": "low60_db",
+   "sense": "min",
+   "unit": "dB",
+   "limit": -3.0,
+   "source": "user: \"I'm fine with -3 dB at 60 Hz\"",
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "f_cd": 3000.0
+    },
+    "min_gap": 3.0
+   },
+   "note": "the DC-coupled feedback keeps the response flat even with a small CD; f_cd only matters above ~1 kHz"
+  },
+  {
+   "id": "thd_nom",
+   "what": "THD at the normal level (50 mV rms in, 1 kHz)",
+   "metric": "thd_nom_pct",
+   "sense": "max",
+   "unit": "%",
+   "limit": 0.01,
+   "source": "user: \"should operate at or under 0.01%\"",
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "v_nom_rms": 2.0
+    },
+    "min_gap": 0.01
+   },
+   "note": "the 50 mV rms test level is my assumption"
+  },
+  {
+   "id": "thd_max",
+   "what": "THD worst case (300 mV rms in, 1 kHz and 10 kHz)",
+   "metric": "thd_max_pct",
+   "sense": "max",
+   "unit": "%",
+   "limit": 0.1,
+   "source": "user: \"thd has gotta stay under 0.1%\"",
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "v_max_rms": 3.0
+    },
+    "min_gap": 0.1
+   },
+   "note": "the 300 mV rms test level is my assumption"
+  },
+  {
+   "id": "thd_swing",
+   "what": "THD at 90 % of the reported max swing, 10 kHz",
+   "metric": "thd_swing_pct",
+   "sense": "max",
+   "unit": "%",
+   "limit": 0.1,
+   "source": "user: \"thd has gotta stay under 0.1%\" (applied at the max swing)",
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "vcasc": 2.2
+    },
+    "min_gap": 0.05
+   },
+   "note": ""
+  },
+  {
+   "id": "noise",
+   "what": "Input-referred noise, 20 Hz to 20 kHz",
+   "metric": "noise_in_uVrms",
+   "sense": "max",
+   "unit": "uV rms",
+   "limit": null,
+   "source": null,
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "rs1": 3000.0
+    },
+    "min_gap": 0.3
+   },
+   "note": "band 20 Hz to 20 kHz is my assumption"
+  },
+  {
+   "id": "power",
+   "what": "Total supply power",
+   "metric": "power_mW",
+   "sense": "max",
+   "unit": "mW",
+   "limit": null,
+   "source": null,
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "inj_bleed": 2000.0
+    },
+    "min_gap": 50.0
+   },
+   "note": "battery powered; no number given yet"
+  },
+  {
+   "id": "gain_lo",
+   "what": "Mid-band gain, lower limit",
+   "metric": "gain_db",
+   "sense": "min",
+   "unit": "dB",
+   "limit": null,
+   "source": null,
+   "proposed": 19.0,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "gain": 5.0
+    },
+    "min_gap": 4.0
+   },
+   "note": "nominal gain 20 dB is my choice"
+  },
+  {
+   "id": "gain_hi",
+   "what": "Mid-band gain, upper limit",
+   "metric": "gain_db",
+   "sense": "max",
+   "unit": "dB",
+   "limit": null,
+   "source": null,
+   "proposed": 21.0,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "gain": 20.0
+    },
+    "min_gap": 4.0
+   },
+   "note": ""
+  },
+  {
+   "id": "flat20k",
+   "what": "Response at 20 kHz relative to 1 kHz",
+   "metric": "flat_db",
+   "sense": "min",
+   "unit": "dB",
+   "limit": null,
+   "source": null,
+   "proposed": -1.0,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "cc": 2.2e-09
+    },
+    "min_gap": 1.0
+   },
+   "note": ""
+  },
+  {
+   "id": "peak",
+   "what": "Passband peaking above the 1 kHz level",
+   "metric": "peak_db",
+   "sense": "max",
+   "unit": "dB",
+   "limit": null,
+   "source": null,
+   "proposed": 1.0,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "casc": 0,
+     "_temp": 70.0
+    },
+    "min_gap": 3.0
+   },
+   "note": ""
+  },
+  {
+   "id": "swing",
+   "what": "Max input swing before clipping",
+   "metric": "swing_in_mVrms",
+   "sense": "min",
+   "unit": "mV rms",
+   "limit": null,
+   "source": null,
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "vcasc": 2.2
+    },
+    "min_gap": 200.0
+   },
+   "note": "you wanted the limit found, no number given"
+  },
+  {
+   "id": "hum",
+   "what": "Hum pickup referred to the input (1 V, 60 Hz through 1 pF per terminal)",
+   "metric": "hum_in_uV",
+   "sense": "max",
+   "unit": "uV",
+   "limit": null,
+   "source": null,
+   "proposed": null,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "c_hum": 1e-10
+    },
+    "min_gap": 100000.0
+   },
+   "note": "the field strength is my assumption"
+  },
+  {
+   "id": "cap_max",
+   "what": "Largest coupling capacitor",
+   "metric": "c_max_uF",
+   "sense": "max",
+   "unit": "uF",
+   "limit": null,
+   "source": null,
+   "proposed": 47.0,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "f_cd": 0.1
+    },
+    "min_gap": 20.0
+   },
+   "note": "you said 2.2 mF is a nightmare; 47 uF was my guess"
+  },
+  {
+   "id": "vds_margin",
+   "what": "JFET VDS above saturation at idle",
+   "metric": "vds_margin",
+   "sense": "min",
+   "unit": "V",
+   "limit": null,
+   "source": null,
+   "proposed": 0.5,
+   "sims": [
+    "perf"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "vcasc": 2.2
+    },
+    "min_gap": 0.3
+   },
+   "note": ""
+  },
+  {
+   "id": "pm",
+   "what": "Phase margin at every 0 dB crossing",
+   "metric": "pm_min_deg",
+   "sense": "min",
+   "unit": "deg",
+   "limit": null,
+   "source": null,
+   "proposed": 45.0,
+   "sims": [
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "par_cl": 1e-09,
+     "par_kgbw": 1.3
+    },
+    "min_gap": 15.0
+   },
+   "note": ""
+  },
+  {
+   "id": "gm",
+   "what": "Gain margin",
+   "metric": "gm_db",
+   "sense": "min",
+   "unit": "dB",
+   "limit": null,
+   "source": null,
+   "proposed": 6.0,
+   "sims": [
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "par_cl": 1e-09,
+     "par_kgbw": 1.3
+    },
+    "min_gap": 3.0
+   },
+   "note": ""
+  },
+  {
+   "id": "cl_peak",
+   "what": "Closed-loop peaking below 1 kHz",
+   "metric": "cl_lf_peak_db",
+   "sense": "max",
+   "unit": "dB",
+   "limit": null,
+   "source": null,
+   "proposed": 1.0,
+   "sims": [
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "casc": 0,
+     "_temp": 70.0
+    },
+    "min_gap": 1.0
+   },
+   "note": ""
+  },
+  {
+   "id": "kick",
+   "what": "HF ringing after a 1 ns kick: ratio of late to early amplitude",
+   "metric": "kick_decay_max",
+   "sense": "max",
+   "unit": "",
+   "limit": null,
+   "source": null,
+   "proposed": 0.3,
+   "sims": [
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": "D",
+    "min_gap": 1.0
+   },
+   "note": ""
+  },
+  {
+   "id": "overshoot",
+   "what": "Step overshoot",
+   "metric": "step_overshoot_pct",
+   "sense": "max",
+   "unit": "%",
+   "limit": null,
+   "source": null,
+   "proposed": 10.0,
+   "sims": [
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "cc": 3e-12
+    },
+    "min_gap": 20.0
+   },
+   "note": "a 3 MHz loop with 14 deg PM barely shows in this step (0.2 %), so PM is the real guard; overshoot catches a loop with too little CC"
+  },
+  {
+   "id": "clip_hf",
+   "what": "HF burst on OUT while clipping",
+   "metric": "clip_hf_v",
+   "sense": "max",
+   "unit": "V",
+   "limit": null,
+   "source": null,
+   "proposed": 0.5,
+   "sims": [
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": false,
+    "mc": true
+   },
+   "cases": {
+    "good": null,
+    "bad": null,
+    "min_gap": null
+   },
+   "note": "measure needs work: design A itself shows 0.8 V rms above 5 MHz while clipping at 25 C, and oscillating designs show less, so no trustworthy good/bad case yet"
+  },
+  {
+   "id": "recover",
+   "what": "Recovery after overload",
+   "metric": "recover_s",
+   "sense": "max",
+   "unit": "s",
+   "limit": null,
+   "source": null,
+   "proposed": 1.0,
+   "sims": [
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": false,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "f_cd": 0.2
+    },
+    "min_gap": 1.0
+   },
+   "note": ""
+  },
+  {
+   "id": "startup",
+   "what": "Start-up: output settles after power-on",
+   "metric": "start_settle_s",
+   "sense": "max",
+   "unit": "s",
+   "limit": null,
+   "source": null,
+   "proposed": 3.0,
+   "sims": [
+    "perf",
+    "stab"
+   ],
+   "applies": {
+    "nominal": true,
+    "optimization": true,
+    "mc": true
+   },
+   "cases": {
+    "good": "A",
+    "bad": {
+     "f_cd": 0.2
+    },
+    "min_gap": 1.0
+   },
+   "note": "\"a few seconds\" was my wording, no number from you"
+  }
+ ]
+}

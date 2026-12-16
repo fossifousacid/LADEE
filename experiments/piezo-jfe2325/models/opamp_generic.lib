@@ -1,0 +1,25 @@
+* =====================================================================
+*  OPAMP_GENERIC - a deliberately simple single-pole op-amp
+*  NOT a real part. It stands in for "any decent rail-to-rail CMOS
+*  op-amp" so the second stage has a believable gain, bandwidth,
+*  swing and noise floor. Replace with a vendor model for real work.
+*
+*   A0   = 100 dB        GBW = 10 MHz       output swings rail to rail
+*   en   = 8 nV/rtHz     (via a noisy series resistor on +IN, 3.9 kOhm)
+*   Iq   = 1.0 mA from the supply
+*
+*  Pins: INP INN OUT VCC VEE
+* =====================================================================
+.subckt OPAMP_GENERIC INP INN OUT VCC VEE
+RNOISE INP INPN 3.9k                 ; thermal noise of 3.9k = 8 nV/rtHz
+RIN    INPN INN 1T
+* gain stage: 1e5 V/V with a pole at 100 Hz -> GBW 10 MHz
+GIN  0 X  INPN INN 1m
+RX   X 0  100Meg
+CX   X 0  15.9p
+* output: buffered, clamped 20 mV inside the rails, 50 ohm out
+BOUT OUTI 0 V = min(max(V(X)+(V(VCC)+V(VEE))/2, V(VEE)+0.02), V(VCC)-0.02)
+ROUT OUTI OUT 50
+* quiescent supply current
+IQ   VCC VEE 1m
+.ends OPAMP_GENERIC

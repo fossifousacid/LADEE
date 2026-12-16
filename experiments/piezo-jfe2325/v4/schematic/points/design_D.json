@@ -1,0 +1,16 @@
+{
+ "schematic": {
+  "rd": "10.6k",
+  "rs1": "2.68k",
+  "rf": "24.1k",
+  "cc": "72.6p",
+  "rdc": "1.85M",
+  "cd": "375n",
+  "vcasc": "6.43",
+  "rb1": "180k",
+  "n": "2",
+  "riso": "49.9",
+  "title": "DESIGN D (widest swing)",
+  "title_note": "Pareto point D = Dakota run 4, eval 754: 1.54 uV noise, 44.5 mW, 959 mV swing"
+ }
+}

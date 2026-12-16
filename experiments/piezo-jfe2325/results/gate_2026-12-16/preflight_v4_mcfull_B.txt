@@ -1,0 +1,31 @@
+
+== PREFLIGHT  v4_mcfull_B.in  (mc, sim v4full) ==
+  spec            metric              limit               measured by v4full  in Dakota     self-test  status
+  --------------  ------------------  ------------------  ------------------  ------------  ---------  --------------------------------------------------------
+  rails           vs                  = 18 V              yes                 checked here  ok         CHECKED
+  no_rg           rg_count            = 0                 yes                 checked here  ok         CHECKED
+  not_ground_ref  pz_conn_ok          = 1                 yes                 checked here  ok         CHECKED
+  low60           low60_db            >= -3 dB            yes                 recorded      ok         CHECKED
+  thd_nom         thd_nom_pct         <= 0.01 %           yes                 recorded      ok         CHECKED
+  thd_max         thd_max_pct         <= 0.1 %            yes                 recorded      ok         CHECKED
+  thd_swing       thd_swing_pct       <= 0.1 %            yes                 recorded      ok         CHECKED
+  noise           noise_in_uVrms      NONE                yes                 recorded      ok         BLOCKED: no limit from you
+  power           power_mW            NONE                yes                 recorded      ok         BLOCKED: no limit from you
+  gain_lo         gain_db             NONE (suggest 19)   yes                 recorded      ok         BLOCKED: no limit from you
+  gain_hi         gain_db             NONE (suggest 21)   yes                 recorded      ok         BLOCKED: no limit from you
+  flat20k         flat_db             NONE (suggest -1)   yes                 recorded      ok         BLOCKED: no limit from you
+  peak            peak_db             NONE (suggest 1)    yes                 recorded      ok         BLOCKED: no limit from you
+  swing           swing_in_mVrms      NONE                yes                 recorded      ok         BLOCKED: no limit from you
+  hum             hum_in_uV           NONE                yes                 recorded      ok         BLOCKED: no limit from you
+  cap_max         c_max_uF            NONE (suggest 47)   yes                 recorded      ok         BLOCKED: no limit from you
+  vds_margin      vds_margin          NONE (suggest 0.5)  yes                 recorded      ok         BLOCKED: no limit from you
+  pm              pm_min_deg          NONE (suggest 45)   yes                 recorded      ok         BLOCKED: no limit from you
+  gm              gm_db               NONE (suggest 6)    yes                 recorded      ok         BLOCKED: no limit from you
+  cl_peak         cl_lf_peak_db       NONE (suggest 1)    yes                 recorded      ok         BLOCKED: no limit from you
+  kick            kick_decay_max      NONE (suggest 0.3)  yes                 recorded      ok         BLOCKED: no limit from you
+  overshoot       step_overshoot_pct  NONE (suggest 10)   yes                 recorded      ok         BLOCKED: no limit from you
+  clip_hf         clip_hf_v           NONE (suggest 0.5)  yes                 recorded      FAIL       BLOCKED: no limit from you; self-test: no known-bad case
+  recover         recover_s           NONE (suggest 1)    yes                 recorded      ok         BLOCKED: no limit from you
+  startup         start_settle_s      NONE (suggest 3)    yes                 recorded      ok         BLOCKED: no limit from you
+
+REFUSED: 18 spec(s) block this run: noise, power, gain_lo, gain_hi, flat20k, peak, swing, hum, cap_max, vds_margin, pm, gm, cl_peak, kick, overshoot, clip_hf, recover, startup

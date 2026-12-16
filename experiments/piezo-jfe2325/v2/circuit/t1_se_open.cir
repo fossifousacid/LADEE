@@ -1,0 +1,20 @@
+* =====================================================================
+*  T1  SINGLE-ENDED, OPEN LOOP  (JFETs in parallel, no feedback)
+*
+*   piezo -> JFET gates;  sources to GND;  drains -> RD (gain gm*RD)
+*   drain -> C1 -> op-amp non-inverting stage (gain g2)
+*   Same noise as T2 in principle, but the JFETs see the full input
+*   swing, so their square-law distortion is not corrected.
+* =====================================================================
+CPZ   PZ    G    {cpz}
+RPZ   PZ    G    {rpz}
+XJ1   G  0  D   JFE2325P  beta={beta1} vto={vto1}
+XJ2   G  0  D   JFE2325P  beta={beta2} vto={vto2}   ;N2
+RD    VP D      {rd}
+C1    D   A     {cd}
+RB    A   0     1Meg
+XU1   A   FB    VP  VN  OUT  OPAMP
+R2    OUT FB    {r2}
+R1    FB  0     {r1}
+CVP   VP  0  10u
+CVN   VN  0  10u

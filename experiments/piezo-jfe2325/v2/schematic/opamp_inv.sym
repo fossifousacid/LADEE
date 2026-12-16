@@ -1,0 +1,25 @@
+v {xschem version=3.4.4 file_version=1.2}
+G {}
+K {type=subcircuit
+spice_primitive=true
+format="X@name @@INP @@INN VP VN @@OUT @model"
+template="name=U1 model=OPAMP_OPA1611 part=OPA1611"
+}
+V {}
+S {}
+E {}
+L 4 -40 -40 -40 40 {}
+L 4 -40 -40 40 0 {}
+L 4 -40 40 40 0 {}
+L 4 -60 -20 -40 -20 {}
+L 4 -60 20 -40 20 {}
+L 4 40 0 60 0 {}
+L 4 -35 20 -25 20 {}
+L 4 -30 15 -30 25 {}
+
+L 4 -35 -20 -25 -20 {}
+B 5 -62.5 -22.5 -57.5 -17.5 {name=INN dir=in}
+B 5 -62.5 17.5 -57.5 22.5 {name=INP dir=in}
+B 5 57.5 -2.5 62.5 2.5 {name=OUT dir=out}
+T {@name} 0 -55 0 0 0.25 0.25 {}
+T {@part} -30 45 0 0 0.2 0.2 {}

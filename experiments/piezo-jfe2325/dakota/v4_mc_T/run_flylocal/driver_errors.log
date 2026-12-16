@@ -1,0 +1,13 @@
+/home/user/piezo/dakota/driver.py params.in.2 results.out.2
+Traceback (most recent call last):
+  File "/home/user/piezo/dakota/driver.py", line 186, in main_safe
+    main()
+    ~~~~^^
+  File "/home/user/piezo/dakota/driver.py", line 166, in main
+    vals = aggregate(result, [t for _, t in asv]) if result else None
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/piezo/dakota/driver.py", line 136, in aggregate
+    out.append(per[0][name])
+               ~~~~~~^^^^^^
+KeyError: 'start_settle_s'
+

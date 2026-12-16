@@ -1,0 +1,40 @@
+# =====================================================================
+#  v2: the topology comparison, run by Dakota as a list parameter study
+#  (same numbers as v2/sim/compare_topologies.py; shows the same driver
+#  and spot fleet handle a plain list of designs).
+#    topo 0 = differential pair + INA, 1 = single-ended open loop,
+#    2 = single-ended with feedback;  n_jfet = JFETs in parallel
+#  All at +-12 V, RD 4.7 k, OPA1611, typical process, 25 C.
+#  run:  PZ_SIM=v2 dakota/run_study.sh v2_topologies local|spotsim
+# =====================================================================
+environment
+  tabular_data
+    tabular_data_file = 'v2_topologies.dat'
+method
+  list_parameter_study
+    list_of_points = 0 2
+                     1 2
+                     2 1
+                     2 2
+variables
+  active design
+  discrete_design_range = 2
+    descriptors   'topo'  'n_jfet'
+    lower_bounds   0       1
+    upper_bounds   2       2
+  continuous_state = 2
+    descriptors     'vs'  'rd_k'
+    initial_state   12    4.7
+interface
+  fork
+    analysis_drivers = 'python3 /home/user/piezo/dakota/driver.py'
+    parameters_file = 'params.in'
+    results_file    = 'results.out'
+    file_tag
+  asynchronous evaluation_concurrency = 4
+  failure_capture retry = 2
+responses
+  response_functions = 5
+    descriptors 'noise_in_uVrms' 'thd_nom_pct' 'thd_max_pct' 'power_mW' 'gain_db'
+  no_gradients
+  no_hessians

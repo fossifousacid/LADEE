@@ -1,0 +1,12 @@
+# build context for spot/fly/Dockerfile: code, circuits and models only
+dakota
+**/docs
+**/schematic
+**/__pycache__
+**/*.pdf
+**/*.png
+**/*.svg
+**/*.raw
+**/runs
+**/chk
+.git

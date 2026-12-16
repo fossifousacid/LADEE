@@ -1,0 +1,39 @@
+* =====================================================================
+*  T4a  LOW-POWER FRONT END, NO GATE RESISTOR, BLOCKED FEEDBACK  (+-VS)
+*  (T3 without RG; the coupling caps are sized for the -3 dB at 60 Hz spec)
+*
+*   piezo -> JFET gates (G)                 input, high impedance
+*   JFET drains (D) -> CD -> op-amp IN-     op amp holds D at AC ground
+*   op amp OUT -> RF -> FB -> CS -> S       overall feedback
+*   FB -> RS1 -> CG -> GND                  gain = 1 + RF/(RS1 || RB)
+*   OUT -> RISO -> OUTX                     output connector (RISO stops the
+*                                           op amp ringing into cable capacitance)
+*
+*   No gate resistor: the gate has no DC path but the piezo's own leakage
+*   (RPZ, part of the sensor model). The JFE2325's built-in source-gate
+*   diode and the drain-gate leakage set where it floats, a little below
+*   the source.
+*   RB returns to BRET: ground, or -VS (the simulator picks).
+*   RD sets the drain DC voltage:  V(D) = VS - I * RD.
+* =====================================================================
+CPZ   PZ    G    {cpz}          ; piezo capacitance
+RPZ   PZ    G    {rpz}          ; piezo leakage (sensor, not a board part)
+
+XJ1   G  S  D   JFE2325P  beta={beta1} vto={vto1}   ; channel 1
+XJ2   G  S  D   JFE2325P  beta={beta2} vto={vto2}   ; channel 2  ;N2
+RD    VP D      {rd}            ; drain load
+RB    S  BRET   {rb}            ; source DC return: ground or -VS
+
+CD    D   INN   {cd}            ; couples drain current into IN-
+XU1   0   INN   VP  VN  OUT  OPAMP   ; IN+ grounded
+RDC   OUT INN   {rdc}           ; DC feedback for the op amp
+CC    OUT INN   {cc}            ; loop compensation
+
+RF    OUT FB    {rf}
+RS1   FB  FG    {rs1}
+CG    FG  0     {cg}            ; DC block for RS1
+CS    FB  S     {cs}            ; DC block for the feedback into the sources
+RISO  OUT OUTX  {riso}
+
+CVP   VP  0  10u
+CVN   VN  0  10u

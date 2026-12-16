@@ -1,0 +1,30 @@
+# Copyrighted SPICE models: fetched or placed by scripts/setup_models.py
+experiments/*/models/vendor/*.lib
+experiments/*/models/vendor/*.sub
+experiments/*/models/user/*.lib
+experiments/*/v*/circuit/jfe2325_param.lib
+# Tool bundles and blobs: installed by setup scripts, never committed
+*.tgz
+*.tar
+*.tar.gz
+*.tar.xz
+*.b64
+# Secrets
+.env
+.env.*
+*.token
+.pz_token
+# Run debris (results that matter are the .in, .dat, evals.jsonl, preflight.txt,
+# coverage.txt and run_manifest.json in each run folder)
+__pycache__/
+*.pyc
+*.rst
+queue/
+params.in.*
+results.out*
+fleet.log
+worker*.log
+JEGAGlobal.log
+STOP
+specs/selftest_cache/
+workdir*/

@@ -1,0 +1,18 @@
+{
+ "point": "B",
+ "schematic": {
+  "rb": "390",
+  "rg": "10G",
+  "rd": "36k",
+  "rs1": "51",
+  "rf": "390",
+  "cc": "18p",
+  "rdc": "1.5M",
+  "cs": "2.2m",
+  "cg": "2.2m",
+  "cd": "100u",
+  "n": "1",
+  "vs": "18",
+  "title_note": "frontier point B (lowest noise with 1 JFET, swing over 1 V rms), an example from the frontier, not a final pick"
+ }
+}
