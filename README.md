@@ -9,7 +9,7 @@ and every Dakota study has to pass the same gate before it may start.
 |---|---|
 | [`piezo-jfe2325`](experiments/piezo-jfe2325/) | Low-noise, battery-powered audio front end for a floating piezo on TI's JFE2325 dual JFET, OPA1692 op amp, ±18 V rails; Pareto search and Monte Carlo on spot capacity (Fly Sprites). |
 
-How the tools fit together in the piezo experiment: [`experiments/piezo-jfe2325/docs/toolflow.md`](experiments/piezo-jfe2325/docs/toolflow.md).
+Every way the tools have been used in the piezo experiment, and the current pipeline: [`experiments/piezo-jfe2325/docs/toolflow.md`](experiments/piezo-jfe2325/docs/toolflow.md).
 
 ## The rule every study follows
 
