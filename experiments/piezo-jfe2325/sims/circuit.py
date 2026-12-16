@@ -42,8 +42,8 @@ DEFAULT = {
     'rx': 3.3e3,      # drain rail divider, top (from +18 V)
     'ry': 2.2e3,      # drain rail divider, bottom (to ground)
     'cx': 47e-6,      # drain rail decoupling (electrolytic)
-    'cin': 1e-6,      # drain to op-amp coupling (film)
-    'rz': 10e6,       # op-amp A DC feedback resistor (both sides)
+    'cin': 100e-9,    # drain to op-amp coupling (film); with rz sets a 1.6 Hz high-pass that clears an overload offset fast
+    'rz': 1e6,        # op-amp A DC feedback resistor (both sides)
     'cc': 5e-12,      # op-amp A compensation (C0G, both sides)
     'ri': 2.2e3,      # inverter resistors (op amp B)
     'riso': 100.0,    # output isolation resistor
@@ -91,7 +91,31 @@ def _cap(name, a, b, c, esr, esl):
             f'L{name}esl {n2} {b} {max(esl, 1e-12):.6g}\n')
 
 
-def netlist(d, p, *, src='', load_c=100e-12, extra='', probe=None, startup=False, opamps_as=None, jfets_as=None):
+# Behavioural stand-in for one OPA1692 channel, used only where the vendor
+# macromodel can't be simulated (hard clipping in the overload burst).
+# ASSUMPTIONS (OPA1692 datasheet typicals, rounded): open-loop gain 120 dB,
+# gain-bandwidth 10 MHz, slew rate 21 V/us, output clips at about 17.9 V on 18 V
+# rails (an assumption: the vendor model can't be used for this, its output
+# goes past the rails when clipped, see sim.validate_opbeh), output resistance 10 ohm, quiescent current 3.2 mA as a
+# resistor between the rails. Not modelled: noise, input capacitance, output
+# current limit, rail current that follows the load current.
+OPBEH = '''.subckt OPBEH inp inn vcc vee out
+BG 0 n1 I = 334u*tanh(v(inp,inn)*1m/334u)
+R1 n1 0 1g
+C1 n1 0 15.9p
+BHI hi 0 V = v(vcc) - {OPBEH_HEAD}
+BLO lo 0 V = v(vee) + {OPBEH_HEAD}
+DHI n1 hi DOPBEH
+DLO lo n1 DOPBEH
+EO o1 0 n1 0 1
+RO o1 out 10
+RQ vcc vee 11.25k
+.model DOPBEH D(IS=1e-15 RS=1)
+.ends OPBEH'''
+OPBEH_HEAD = 0.7
+
+
+def netlist(d, p, *, src='', load_c=100e-12, extra='', probe=None, startup=False, opamps_as=None, jfets_as=None, opmodel='vendor'):
     """Return the circuit text.
 
     d : design dict (DEFAULT keys)
@@ -105,6 +129,9 @@ def netlist(d, p, *, src='', load_c=100e-12, extra='', probe=None, startup=False
           those output voltages (used only to find the DC operating point).
     jfets_as : None, or (vs1, vs2): replace both JFETs by DC sources at those
           source voltages (likewise only for the DC operating point).
+    opmodel : 'vendor' (TI macromodel) or 'behav' (OPBEH below). The vendor
+          model stalls ngspice once both op amps clip inside this circuit, so
+          the overload-recovery transient uses 'behav'. ASSUMPTION, see OPBEH.
     """
     v = dict(DEFAULT); v.update(d)
     m = lambda k: p.get('m_' + k, 1.0)
@@ -115,6 +142,9 @@ def netlist(d, p, *, src='', load_c=100e-12, extra='', probe=None, startup=False
     L = []
     L.append(f'.include {MODELS}/user/jfe2325_param.lib')
     L.append(f'.include {MODELS}/vendor/opa1692_ti_ngspice.lib')
+    opn = 'OPA1692'
+    if opmodel == 'behav':
+        L.append(OPBEH.replace('{OPBEH_HEAD}', f'{OPBEH_HEAD:g}')); opn = 'OPBEH'
     # supplies with lead impedance and local decoupling
     if startup:
         L.append('VPOS vp_src 0 PWL(0 0 1m 18)')
@@ -170,7 +200,7 @@ def netlist(d, p, *, src='', load_c=100e-12, extra='', probe=None, startup=False
     aout = 'AO' if probe != 'A' else 'AO_int'
     L.append(f'RZ2 AM AO {v["rz"] * m("rz2"):.6g}\nCC2 AM AO {v["cc"] * m("cc2"):.6g}')
     if opamps_as is None:
-        L.append(f'XUA AP AM VCC VEE {aout} OPA1692')
+        L.append(f'XUA AP AM VCC VEE {aout} {opn}')
     else:
         L.append(f'VUA {aout} 0 DC {opamps_as[0]:.9g}')
     # op amp B: unity inverter of A out
@@ -182,7 +212,7 @@ def netlist(d, p, *, src='', load_c=100e-12, extra='', probe=None, startup=False
         L.append(f'RNG BM NG {v["rng"] * m("rng"):.6g}\nCNG NG 0 {v["cng"] * m("cng"):.6g}')
     L.append(f'RBP BP 0 {v["ri"] / 2:.6g}')
     if opamps_as is None:
-        L.append(f'XUB BP BM VCC VEE {bout} OPA1692')
+        L.append(f'XUB BP BM VCC VEE {bout} {opn}')
     else:
         L.append(f'VUB {bout} 0 DC {opamps_as[1]:.9g}')
     # feedback, with trace inductance

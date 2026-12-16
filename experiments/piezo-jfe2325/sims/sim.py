@@ -43,14 +43,15 @@ LIMITS = {
     'vds_abs_max': 30.0,          # JFE2325 VDS / VGD rating (ti.com product page)
 }
 LOADS = (10e-12, 1e-9)            # output load extremes for stability (SPEC.md*)
-THD_LEVELS = (0.01, 0.1)          # V rms in, the requirement's two ends
+THD_LEVELS = (0.01, 0.0316, 0.1)   # V rms in: the two ends of the requirement and one between
 SWEEP = [10 ** (k / 5) * 0.01 for k in range(16)]   # 10 mV .. 10 V rms, 5/decade
 
 TNOM = 27.0     # model files' nominal temperature
 # SPICE puts GMIN across every junction; at the default 1e-12 S that acts as a
 # 1 TOhm drain-gate leak with no temperature dependence, which floats the gates
-# to VGS ~ +0.5 V at -40 C. The leak is modelled explicitly instead (gleak25),
-# so GMIN is set small enough not to matter.
+# to VGS ~ +0.5 V at -40 C. The leak comes from the JFET model's own drain-gate
+# switch instead (plus an optional extra gleak25, 0 by default), so GMIN is
+# set small enough not to matter.
 GMIN = 1e-14
 # The op-amp macromodel has internal nodes that are left with no DC path when
 # its switches open, which makes the matrix singular at some operating
@@ -555,6 +556,60 @@ def _double_injection(ng, net, pin):
     return t1['frequency'], T
 
 
+def validate_opbeh(d=None):
+    """Check the behavioural op amp (circuit.OPBEH) against the vendor model
+    where both can run. (1) Overdriven gain 11 non-inverting stage on
+    +/-18 V, 20 kHz, 2 kohm load (non-inverting so the input can't push the
+    clipped output): reports both clip levels. The vendor model's output
+    goes about 2.3 V past the +/-18 V rails there, which a real part can't
+    do, so its clip level is not used; the check is that OPBEH clips at
+    its assumed level, 18 V minus about 0.1 V. (2) The full preamp with a 20 kHz
+    burst that stays just below clipping: output waveforms must agree within
+    5 % of their peak. Returns a dict with the numbers and 'ok'."""
+    res = {}
+    clip = {}
+    for om in ('vendor', 'behav'):
+        sub = circuit.OPBEH.replace('{OPBEH_HEAD}', f'{circuit.OPBEH_HEAD:g}') if om == 'behav' else ''
+        name = 'OPBEH' if om == 'behav' else 'OPA1692'
+        net = (f'.include {circuit.MODELS}/vendor/opa1692_ti_ngspice.lib\n{sub}\n'
+               'VP VCC 0 18\nVN VEE 0 -18\nVIN IN 0 SIN(0 2.5 20k)\nR1 M 0 1k\nR2 M O 10k\n'
+               f'XU IN M VCC VEE O {name}\nRL O 0 2k\nCL O 0 100p\n')
+        ng = Ng(25.0)
+        out, _ = ng.run(net, 'tran 0.05u 200u 0 0.1u\nlet vo=v(O)\nwrdata rc.dat vo\n', timeout=120)
+        t = ng.table('rc.dat')
+        if t is None:
+            return {'ok': False, 'why': f'inverter run failed ({om})'}
+        k = t['time'] > 100e-6
+        clip[om] = (float(t['vo'][k].min()), float(t['vo'][k].max()))
+    res['clip_vendor'] = clip['vendor']; res['clip_behav'] = clip['behav']
+    # (2) in circuit, below clipping
+    d = design_from(d or {})
+    p = process_from({}); p['gleak'] = 0
+    ng = Ng(25.0)
+    if not m_op(ng, d, p)['op_ok']:
+        return {'ok': False, 'why': 'op failed'}
+    ng.op_ref = None; ng.nodeset = ''
+    t0 = 1e-3
+    src = (f'VPZ PZP PZX SIN(0 1.2 20k {t0:g})\nVPZ2 PZX PZN SIN(0 -1.2 20k {t0 + 5e-3:.9g})\n')
+    w = {}
+    for om in ('vendor', 'behav'):
+        net = tran_netlist(d, p, load_c=100e-12, src=src, opmodel=om)
+        out, _ = ng.run(net, 'tran 0.1u 1.2m 0 1u\nlet vo=v(OUT)\nwrdata rc.dat vo\n', timeout=300)
+        t = ng.table('rc.dat')
+        if t is None or t['time'][-1] < 1.19e-3 or _op_failed(out):
+            return {'ok': False, 'why': f'burst run failed ({om})'}
+        w[om] = t
+    tt = np.linspace(1.05e-3, 1.2e-3, 3001)
+    a = np.interp(tt, w['vendor']['time'], w['vendor']['vo'])
+    b = np.interp(tt, w['behav']['time'], w['behav']['vo'])
+    res['burst_peak'] = float(np.abs(a).max())
+    res['burst_err_rel'] = float(np.abs(a - b).max() / np.abs(a).max())
+    res['vendor_past_rails'] = max(-clip['vendor'][0], clip['vendor'][1]) > 18.0
+    res['ok'] = abs(clip['behav'][1] - 17.9) < 0.2 and abs(clip['behav'][0] + 17.9) < 0.2 \
+        and res['burst_err_rel'] < 0.05
+    return res
+
+
 def validate_loop():
     """The probe on a loop with a known gain: single-pole amplifier
     (A0 = 1000, pole 1 kHz) with 100 ohm output resistance, 1:2 feedback
@@ -704,16 +759,34 @@ def thd_fit(t, y, f0, nh=10, npoly=4):
     return math.sqrt(sum(a * a for a in amps[1:])) / amps[0], amps[0]
 
 
-def m_thd(ng, d, p, vrms, f0=1e3, cycles_settle=12, cycles=8, cl=100e-12):
+class _behav:
+    """Run with the behavioural op amps (circuit.OPBEH): the stored node seeds
+    and the rest-point check belong to the vendor model, so they are set
+    aside for the duration."""
+    def __init__(self, ng, on=True):
+        self.ng, self.on = ng, on
+
+    def __enter__(self):
+        self.saved = (self.ng.nodeset, self.ng.op_ref)
+        if self.on:
+            self.ng.nodeset, self.ng.op_ref = '', None
+        return 'behav' if self.on else 'vendor'
+
+    def __exit__(self, *a):
+        self.ng.nodeset, self.ng.op_ref = self.saved
+
+
+def m_thd(ng, d, p, vrms, f0=1e3, cycles_settle=12, cycles=8, cl=100e-12, opmodel='vendor'):
     """THD at f0 for vrms at the piezo source, 100 pF load (ASSUMPTION: a
     mid-range load for the distortion tests)."""
     a = vrms * math.sqrt(2)
     tstop = (cycles_settle + cycles) / f0
-    net = tran_netlist(d, p, load_c=cl, src=f'VPZ PZP PZN SIN(0 {a:.6g} {f0:g})')
     step = 1 / f0 / 400
     ctl = (f'tran {step:.4g} {tstop:.6g} {cycles_settle / f0:.6g} {step:.4g}\n'
            f'linearize v(OUT)\nlet vo = v(OUT)\nwrdata th.dat vo\n')
-    out, _ = ng.run(net, ctl, timeout=900)
+    with _behav(ng, opmodel == 'behav') as om:
+        net = tran_netlist(d, p, load_c=cl, src=f'VPZ PZP PZN SIN(0 {a:.6g} {f0:g})', opmodel=om)
+        out, _ = ng.run(net, ctl, timeout=900)
     t = ng.table('th.dat')
     if t is None or len(t['time']) < 100 or _op_failed(out):
         return None, None
@@ -721,28 +794,49 @@ def m_thd(ng, d, p, vrms, f0=1e3, cycles_settle=12, cycles=8, cl=100e-12):
     return thd * 100, a1 / a
 
 
-def m_swing(ng, d, p, limit_pct, start=0.1):
+def _thd_any(ng, d, p, x):
+    """THD with the vendor op amps; if that run fails (the vendor model
+    stalls ngspice once the op amps clip), the same point with OPBEH.
+    Returns (thd %, model used) or (None, None)."""
+    thd, _ = m_thd(ng, d, p, x)
+    if thd is not None:
+        return thd, 'vendor'
+    thd, _ = m_thd(ng, d, p, x, opmodel='behav')
+    return (thd, 'behav') if thd is not None else (None, None)
+
+
+def m_swing(ng, d, p, limit_pct, start=0.1, full=False, bisect=5):
     """Clean input swing (ASSUMPTION): the largest input, V rms at 1 kHz,
-    with THD <= the THD limit, interpolated (log-log) on the 5-per-decade
-    sweep of SPEC.md's clip-onset test, starting at `start` and stopping one
-    point after the limit is crossed."""
-    pts = [x for x in SWEEP if x >= start * 0.999]
-    prev = None
-    sweep = []
+    with THD <= the THD limit. Walks SPEC.md's clip-onset sweep (10 mV to
+    10 V rms, 5 points per decade) from `start` (from 10 mV with full=True,
+    which also finishes the whole sweep for the report), then bisects (log
+    scale) between the last pass and the first fail. Points where the vendor
+    model stalls are run with OPBEH and marked."""
+    pts = [x for x in SWEEP if x >= (SWEEP[0] if full else start) * 0.999]
+    sweep, lo, hi = [], None, None
     for x in pts:
-        thd, _ = m_thd(ng, d, p, x)
+        thd, om = _thd_any(ng, d, p, x)
         if thd is None:
             return {'swing_ok': 0.0, 'sweep': sweep}
-        sweep.append((x, thd))
-        if thd > limit_pct:
-            if prev is None:
-                return {'swing_ok': 1.0, 'swing_v': 0.0, 'sweep': sweep}
-            x0, t0 = prev
-            w = (math.log(limit_pct) - math.log(t0)) / (math.log(thd) - math.log(t0))
-            return {'swing_ok': 1.0, 'swing_v': math.exp(math.log(x0) + w * (math.log(x) - math.log(x0))),
-                    'sweep': sweep}
-        prev = (x, thd)
-    return {'swing_ok': 1.0, 'swing_v': pts[-1], 'sweep': sweep}
+        sweep.append((x, thd, om))
+        if thd <= limit_pct and hi is None:
+            lo = x
+        elif hi is None:
+            hi = x
+            if not full:
+                break
+    if hi is None:
+        return {'swing_ok': 1.0, 'swing_v': pts[-1], 'swing_note': 'no fail up to 10 V rms', 'sweep': sweep}
+    if lo is None:
+        return {'swing_ok': 1.0, 'swing_v': 0.0, 'sweep': sweep}
+    for _ in range(bisect):
+        x = math.sqrt(lo * hi)
+        thd, om = _thd_any(ng, d, p, x)
+        if thd is None:
+            return {'swing_ok': 0.0, 'sweep': sweep}
+        sweep.append((x, thd, om))
+        lo, hi = (x, hi) if thd <= limit_pct else (lo, x)
+    return {'swing_ok': 1.0, 'swing_v': lo, 'sweep': sorted(sweep)}
 
 
 def settle_time(t, y, rest, tol, t_from):
@@ -756,18 +850,63 @@ def settle_time(t, y, rest, tol, t_from):
     return float(t[i + 1] - t_from)
 
 
+RAIL_CAPS = ('CDEP', 'CDEN', 'CDCP', 'CDCN')
+
+
+def _short_caps(net):
+    """Every capacitor except the rail decouplers replaced by 1 mohm: the
+    circuit at the instant after power-on with every capacitor discharged."""
+    out = []
+    for line in net.splitlines():
+        w = line.split()
+        if w and w[0][0] in 'cC' and w[0].upper() not in RAIL_CAPS and len(w) >= 4:
+            out.append(f'RSHORT_{w[0]} {w[1]} {w[2]} 1m')
+        else:
+            out.append(line)
+    return '\n'.join(out) + '\n'
+
+
 def m_startup(ng, d, p, rest_out, tstop=3.5):
-    """Start-up from 0 V (LESSONS: its own transient): every capacitor
-    starts discharged, the rails ramp to +-18 V in 1 ms; time until the
-    output is within 0.1 V of its rest (DC operating point) value."""
-    net = circuit.netlist(d, p, load_c=100e-12, src='VPZ PZP PZN DC 0', startup=True)
-    ctl = (f'tran 10u {tstop} 0 2m uic\nlet vo = v(OUT)\nwrdata su.dat vo\n')
-    out, _ = ng.run(net, ctl, timeout=1200)
+    """Start-up (LESSONS: its own transient, from 0 V).
+    ASSUMPTION: the rails come up at once to +-18 V and every capacitor in
+    the circuit (piezo, gate, coupling, drain-rail, compensation and load
+    capacitors) starts discharged; the rail decouplers start charged. The
+    op-amp macromodel cannot be run through a supply ramp from 0 V (every
+    ramp tried, 10 us to 10 ms, stops ngspice within 20 us at the op-amp
+    supply pins), so the ramp is left out; at 3 s against a ramp of a few ms
+    this changes little.
+    How: (1) operating point with the capacitors shorted by 1 mohm, every
+    node dumped; (2) transient of the real circuit with .ic on every node
+    from (1), so it starts exactly in that state. Time until the output
+    stays within 0.1 V of its rest (DC operating point) value."""
+    hold = p.pop('hold', None)
+    try:
+        net = circuit.netlist(d, p, load_c=100e-12, src='VPZ PZP PZN DC 0')
+    finally:
+        if hold is not None:
+            p['hold'] = hold
+    keep_ns, keep_ref = ng.nodeset, getattr(ng, 'op_ref', None)
+    ng.nodeset, ng.op_ref = '', None
+    try:
+        ctl = 'op\nprint all > allv.txt\necho "VAL done 1"\n'
+        out, v = ng.run(_short_caps(net), ctl, timeout=60)
+        if _op_failed(out) or 'done' not in v:
+            ng.why = 'startup: initial state did not converge'
+            return {'startup_ok': 0.0}
+        init = _read_all(ng)
+        ics = ''.join('.ic ' + ' '.join(f'v({k})={x:.9g}' for k, x in list(init.items())[i:i + 8]) + '\n'
+                      for i in range(0, len(init), 8))
+        ctl = (f'tran 10u {tstop} 0 2m\nlet vo = v(OUT)\nlet vg = v(G1)\nwrdata su.dat vo vg\n')
+        out, _ = ng.run(net + ics, ctl, timeout=1200)
+    finally:
+        ng.nodeset, ng.op_ref = keep_ns, keep_ref
     t = ng.table('su.dat')
     if t is None or t['time'][-1] < tstop * 0.99 or _op_failed(out):
+        ng.why = 'startup: transient stopped'
         return {'startup_ok': 0.0}
     ts = settle_time(t['time'], t['vo'], rest_out, LIMITS['settle_v'], 0.0)
-    return {'startup_ok': 1.0, 'startup_s': ts, 'startup_end_err': float(abs(t['vo'][-1] - rest_out))}
+    return {'startup_ok': 1.0, 'startup_s': ts, 'startup_end_err': float(abs(t['vo'][-1] - rest_out)),
+            'startup_g1_end': float(t['vg'][-1])}
 
 
 def m_recovery(ng, d, p, swing_v, rest_out, tburst=5e-3, tafter=1.2):
@@ -782,17 +921,23 @@ def m_recovery(ng, d, p, swing_v, rest_out, tburst=5e-3, tafter=1.2):
            f'BPZ PZP PZN V = {a:.6g} * sin(2*3.14159265358979*20e3*(time-{t0})) * '
            f'(time > {t0}) * (time < {t0 + n / 20e3:.9g})\n')
     src = src.replace('VPZ PZP PZN DC 0\n', 'VPZ PZP PZX DC 0\n').replace('BPZ PZP PZN', 'BPZ PZX PZN')
-    net = tran_netlist(d, p, load_c=100e-12, src=src)
     tend = t0 + n / 20e3
     ctl = (f'tran 0.5u {tend + tafter:.6g} 0 2m\nlet vo = v(OUT)\nwrdata rc.dat vo\n')
     # small steps during the burst, larger after: ngspice adapts; cap the step
     ctl = ctl.replace(' 0 2m\n', ' 0 1u\n') if tafter < 0.01 else ctl
-    out, _ = ng.run(net, ctl, timeout=1500)
+    # the burst clips both op amps, which the vendor model can't simulate
+    # (see circuit.OPBEH), so this transient uses OPBEH throughout
+    with _behav(ng) as om:
+        net = tran_netlist(d, p, load_c=100e-12, src=src, opmodel=om)
+        out, _ = ng.run(net, ctl, timeout=1500)
     t = ng.table('rc.dat')
     if t is None or t['time'][-1] < (tend + tafter) * 0.99 or _op_failed(out):
         return {'recovery_ok': 0.0}
     ts = settle_time(t['time'], t['vo'], rest_out, LIMITS['settle_v'], tend)
-    return {'recovery_ok': 1.0, 'recovery_s': ts}
+    # not settled inside the window: report the window length plus 1 s, a
+    # finite number that fails the 1 s limit (Dakota needs finite values)
+    return {'recovery_ok': 1.0, 'recovery_s': min(ts, tafter + 1.0),
+            'recovery_end_err': float(abs(t['vo'][-1] - rest_out))}
 
 
 # --------------------------------------------------------------------------
