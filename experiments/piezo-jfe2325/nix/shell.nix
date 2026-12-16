@@ -19,7 +19,13 @@ in
 pkgs.mkShell {
   packages = [
     ngspicePkgs.ngspice
-    (pkgs.python3.withPackages (ps: [ ps.numpy ps.scipy ps.matplotlib ]))
+    # plain python3 plus its packages: mkShell's setup hook puts them on
+    # PYTHONPATH, so no python3.withPackages env (that compiles a small C
+    # launcher per script, which stalled on the Sprites)
+    pkgs.python3
+    pkgs.python3.pkgs.numpy
+    pkgs.python3.pkgs.scipy
+    pkgs.python3.pkgs.matplotlib
     pkgs.git
     pkgs.coreutils
     pkgs.gnused
