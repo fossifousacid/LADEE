@@ -498,6 +498,14 @@ def netlist(d, p, *, src='', load_c=100e-12, extra='', probe=None, startup=False
                 L.append(f'XM3 D1 {cg3[0]} C1 N7002\nXM4 D2 {cg3[1]} C2 N7002')
     else:
         L.append(f'VJ1 S1 0 DC {jfets_as[0]:.9g}\nVJ2 S2 0 DC {jfets_as[1]:.9g}')
+        # NOTE: with the JFETs out, the gates and the piezo float, joined to
+        # the rest only by capacitors (and the nA-level leak RLK). ngspice
+        # treats that island as singular (rshunt and gmin are under its pivot
+        # tolerance) once a capacitor ties it to an op-amp output (CGX, CGF),
+        # and the op-amps-alone step failed for every such design. 1 Gohm to
+        # ground fixes the island's DC level; the op amps' DC state does not
+        # depend on it.
+        L.append('RJG1 G1 0 1e9\nRJG2 G2 0 1e9')
         if cg3:
             L.append('RJC1 C1 0 1e6\nRJC2 C2 0 1e6')
     # gate leakage (ASSUMPTION): a drain-gate conductance standing for the

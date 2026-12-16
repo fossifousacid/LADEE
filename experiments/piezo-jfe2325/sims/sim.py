@@ -253,6 +253,7 @@ HOLD_L = 1e12    # gate holder inductance (H); see solve_op and circuit.netlist
 
 # gate voltages searched for the leak balance (V to ground)
 GATE_LO, GATE_HI = -0.5, 2.5
+GATE_WIDE = (-15.0, 15.0)   # fallback gate search range (solve_op), inside the +-18 V rails
 
 
 def _gate_sweep(ng, net, dv=0.0, lo=GATE_LO, hi=GATE_HI, step=0.005):
@@ -404,6 +405,18 @@ def solve_op(ng, d, p):
         ng.why = 'op: gate sweep did not converge'
         return None
     r1, r2 = _root(sw[0], sw[1]), _root(sw[0], sw[2])
+    if (r1 is None or r2 is None) and (GATE_LO, GATE_HI) != GATE_WIDE:
+        # NOTE: the per-topology range was set for the default designs; the
+        # optional branches and wider part ranges of the searches move the
+        # sources, and the gates with them, outside it (topology 4 designs
+        # with real rest points near +8 V failed here). Only when the
+        # narrow range has no balance: once more over GATE_WIDE, inside the
+        # rails. Designs that balance in the narrow range are unchanged.
+        GATE_LO, GATE_HI = GATE_WIDE
+        sw2 = _gate_sweep(ng, net, lo=GATE_LO, hi=GATE_HI)
+        if sw2 is not None:
+            sw = sw2
+            r1, r2 = _root(sw[0], sw[1]), _root(sw[0], sw[2])
     if r1 is None or r2 is None:
         ng.why = 'op: a gate has no balance point in the searched range'
         return None
