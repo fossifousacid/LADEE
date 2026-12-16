@@ -1,0 +1,22 @@
+preflight check of mc_A.in (sim piezo, kind sampling)
+  hard      thd           THD <= 0.01 %, 1 kHz, 10 to 100 mV rms in
+  hard      low_end       Low end >= -3 dB at 60 Hz rel. 1 kHz
+  hard      gain_lo       Gain 19 to 21 dB at 1 kHz (low side)
+  hard      gain_hi       Gain 19 to 21 dB at 1 kHz (high side)
+  hard      top_end       Top end >= -3 dB at 20 kHz rel. 1 kHz
+  hard      peaking       Passband peaking <= 1 dB
+  hard      cap_max       Largest capacitor <= 47 uF
+  hard      vds_sat       JFET VDS above saturation >= 0.5 V, idle
+  hard      phase_margin  Phase margin >= 45 deg, load 10 pF to 1 nF
+  hard      gain_margin   Gain margin >= 6 dB, same
+  hard      overshoot     Overshoot <= 10 %, step
+  hard      recovery      Overload recovery <= 1 s, 20 kHz burst at 2x clean swing
+  hard      startup       Start-up <= 3 s to within 0.1 V of rest
+  safety    vds_abs_max   JFET VDS below its 30 V rating (not in SPEC.md)
+  objective noise         Input noise, minimize (20 Hz to 20 kHz, unweighted)
+  objective power         Power, minimize
+  objective swing         Clean input swing, maximize
+  objective hum           Hum, minimize (1 V 60 Hz via 1 pF to each terminal)
+  report    clip_onset    THD clip onset, report only, 10 mV to 10 V rms, 5/decade
+  separation.json: current, all checks separate
+PASS

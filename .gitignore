@@ -29,3 +29,4 @@ JEGAGlobal.log
 STOP
 specs/selftest_cache/
 workdir*/
+experiments/*/models/vendor/*.spice.txt

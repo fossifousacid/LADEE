@@ -68,6 +68,81 @@ SEEDS = [  # hand-checked starting designs
     dict(rs=47, rf=887, rd=2210, rx=3300, ry=2200, rt=1e6, cin=100e-9, rz=1e6, cc=47e-12, ri=1000, riso=100,
          cg=0.0, cx=47e-6, cb=0.0),
 ]
+
+# ---- superstructure studies, one per topology (sims/circuit.py) -----------
+# Every part of a topology is a variable over buildable values. An optional
+# branch's list starts with 0 (absent), so the search can drop the branch;
+# its other values run over a few decades on a log (E-series) scale.
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'sims'))
+import circuit as _c  # noqa: E402
+
+# key -> (series, lo, hi); ranges are ASSUMPTIONS (a decade or so around a
+# sane value, inside the 47 uF largest-capacitor limit)
+RANGE = {
+    'rs': (E96, 10, 470), 'rd': (E96, 470, 22e3), 'ry': (E24, 1000, 10000), 'rt': (E12, 100, 4.7e6),
+    'cin': (E6, 22e-9, 4.7e-6), 'rz': (E12, 100e3, 10e6), 'cc': (E12, 1e-12, 220e-12),
+    'ri': (E96, 470, 10000), 'riso': (E24, 22, 470), 'cx': ([1.0, 2.2, 4.7], 10e-6, 47e-6),
+    'rg1': (E96, 220, 10e3), 'rg2': (E96, 220, 22e3), 'rsg': (E96, 220, 22e3), 'rk': (E96, 220, 47e3),
+    'rn': (E96, 220, 47e3), 'rin': (E96, 100, 10e3), 'rfb': (E96, 470, 47e3),
+    'rca': (E24, 1000, 100e3), 'rcb': (E24, 1000, 100e3), 'ccg': (E6, 100e-9, 4.7e-6),
+    'rba': (E24, 1000, 100e3), 'rbb': (E24, 1000, 100e3), 'cbg': (E6, 100e-9, 4.7e-6),
+    'rna': (E24, 470, 22e3), 'rnb': (E24, 100, 10e3), 'cn': ([1.0, 2.2, 4.7], 10e-6, 47e-6),
+    'rfa': (E96, 1000, 47e3), 'rbx': (E24, 10, 1000), 'cbx': ([1.0, 2.2, 4.7], 1e-6, 47e-6),
+    'cgf': (E12, 10e-12, 470e-12),
+    # optional branches (0 = absent is added below)
+    'cg': (E12, 10e-12, 220e-12), 'cb': (E12, 1e-12, 22e-12), 'cff': (E12, 1e-12, 100e-12),
+    'cds': (E12, 1e-12, 47e-12), 'cdd': (E12, 1e-12, 47e-12), 'cgx': (E12, 1e-12, 47e-12),
+    'czob': (E6, 10e-9, 1e-6), 'rzob': (E24, 4.7, 100), 'ctl': ([1.0, 2.2, 4.7], 1e-6, 47e-6),
+    'rtl': (E24, 10, 1000), 'cgb': ([1.0, 2.2, 4.7], 10e-6, 47e-6), 'cbf': (E12, 1e-12, 47e-12),
+    'cgn': (E12, 1e-12, 100e-12), 'rgn': (E24, 1000, 100e3), 'cbs': (E6, 10e-9, 1e-6),
+    'css': (E12, 1e-12, 47e-12), 'cbt': (E6, 10e-9, 1e-6), 'rfg': (E24, 1000, 100e3),
+    'cfg': (E12, 1e-12, 100e-12), 'rfo': (E24, 100e3, 10e6), 'rse': (E24, 10e3, 100e3),
+    'rte': (E24, 10e3, 100e3), 'rng': (E24, 100, 10e3), 'cng': (E12, 10e-12, 1e-9),
+}
+OPTIONAL = set(_c.OPT_C) | set(_c.OPT_R) | {'cx'}
+FIXED = {'rng', 'cng'}   # the inverter noise-gain network stays out (as in the first study)
+
+
+def topo_vars(t):
+    """(name, values, what) for topology t; rf and rx through ratios."""
+    out = []
+    keys = [k for k in _c.DEFAULTS[t] if k != 'topo' and k not in FIXED]
+    for k in keys:
+        if k == 'rf':
+            out.append(('rf_ratio', [round(x, 2) for x in series(E24, 3, 40)], 'rf / rs target'))
+            continue
+        if k == 'rx':
+            out.append(('rx_ratio', [x / 2 for x in E24 if 1.0 <= x <= 4.3], 'rx / ry target'))
+            continue
+        base, lo, hi = RANGE[k]
+        vals = series(base, lo, hi)
+        if k in OPTIONAL and not (k == 'cx' and t != 8):
+            vals = [0.0] + vals
+        out.append((k, vals, k))
+    return out
+
+
+def topo_ratios(t):
+    keys = _c.DEFAULTS[t]
+    r = {}
+    if 'rf' in keys:
+        r['rf'] = ('rs', series(E96, 30, 10000), 'feedback resistors')
+    if 'rx' in keys:
+        r['rx'] = ('ry', series(E24, 1000, 10000), 'drain rail divider, top')
+    return r
+
+
+def topo_seeds(t, extra=()):
+    """The topology's hand-set default, the same with every optional branch
+    absent, and any designs given (e.g. the first study's frontier)."""
+    d0 = {k: v for k, v in _c.DEFAULTS[t].items() if k != 'topo'}
+    bare = {k: (0.0 if k in OPTIONAL and k != 'cx' else v) for k, v in d0.items()}
+    out = [d0, bare]
+    for e in extra:
+        x = dict(d0); x.update({k: v for k, v in e.items() if k in d0}); out.append(x)
+    return out
+
 # objectives, then constraints: (descriptor, lower, upper); limits from SPEC.md
 OBJ = ['noise_uv_max', 'power_mw_max', 'neg_swing_v_max', 'hum_in_v_max']
 CON = [('thd_pct_max', None, 0.01), ('low_db_min', -3.0, None), ('gain_db_lo_min', 19.0, None),
@@ -78,25 +153,37 @@ CON = [('thd_pct_max', None, 0.01), ('low_db_min', -3.0, None), ('gain_db_lo_min
 FAILV = [100.0, 1000.0, 0.0, 1.0] + [(-1e6 if lo is not None else 1e6) for _, lo, _ in CON]
 
 
-def snap(name, v):
-    vals = dict((n, x) for n, x, _ in VARS)[name]
+def snap(name, v, vars_=None):
+    vals = dict((n, x) for n, x, _ in (vars_ or VARS))[name]
     return min(vals, key=lambda x: abs(x - v))
 
 
-def as_vars(design):
+def as_vars(design, ratios=None):
     """A part-value design in the study's variables (ratios for RATIOS parts)."""
     d = dict(design)
-    for name, (base, _vals, _doc) in RATIOS.items():
+    for name, (base, _vals, _doc) in (RATIOS if ratios is None else ratios).items():
         d[name + '_ratio'] = d.pop(name) / d[base]
     return d
 
 
-def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt'):
+def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt', topo=None, extra_seeds=()):
+    global VARS, SEEDS
+    keep = VARS, SEEDS
+    ratios = None
+    if topo is not None:
+        VARS, SEEDS, ratios = topo_vars(topo), topo_seeds(topo, extra_seeds), topo_ratios(topo)
+    try:
+        _write(pop, maxeval, seed, conc, out, topo, ratios)
+    finally:
+        VARS, SEEDS = keep
+
+
+def _write(pop, maxeval, seed, conc, out, topo, ratios):
     d = os.path.join(HERE, out)
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, 'seeds.dat'), 'w') as f:
         for s in SEEDS:
-            sv = as_vars(s)
+            sv = as_vars(s, ratios)
             f.write(' '.join(f'{snap(n, sv[n]):.6g}' for n, _, _ in VARS) + '\n')
     fmt = lambda xs: ' '.join(f'{x:.6g}' for x in xs)
     lines = [
@@ -120,10 +207,10 @@ def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt'):
         f'      elements_per_variable = {" ".join(str(len(v)) for _, v, _ in VARS)}',
         '      elements = ' + '\n        '.join(fmt(v) for _, v, _ in VARS),
         "      descriptors = " + ' '.join(f"'{n}'" for n, _, _ in VARS),
-        '      initial_point = ' + fmt(snap(n, as_vars(SEEDS[0])[n]) for n, _, _ in VARS),
+        '      initial_point = ' + fmt(snap(n, as_vars(SEEDS[0], ratios)[n]) for n, _, _ in VARS),
         'interface',
         '  fork',
-        "    analysis_driver = 'python3 ../driver.py --corners ../corners_opt.json'",
+        "    analysis_driver = 'python3 ../driver.py --corners ../corners_opt.json" + (f' --topo {topo}' if topo else '') + "'",
         "    parameters_file = 'params.in' results_file = 'results.out' file_tag",
         f'  asynchronous evaluation_concurrency = {conc}',
         f'  failure_capture recover = {fmt(FAILV)}',
@@ -142,4 +229,14 @@ def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt'):
 if __name__ == '__main__':
     import sys
     a = dict(x.split('=') for x in sys.argv[1:])
-    write(pop=int(a.get('pop', 40)), maxeval=int(a.get('maxeval', 320)), out=a.get('out', 'moga_opt'))
+    extra = []
+    if 'seeds' in a:   # a JSON file: a list of part-value designs
+        import json
+        extra = json.load(open(a['seeds']))
+    t = int(a['topo']) if 'topo' in a else None
+    write(pop=int(a.get('pop', 40)), maxeval=int(a.get('maxeval', 320)), conc=int(a.get('conc', 4)),
+          seed=int(a.get('seed', 4242)), out=a.get('out', f'moga_t{t}' if t else 'moga_opt'),
+          topo=t, extra_seeds=extra)
+    if t:
+        print(f'topology {t}: {len(topo_vars(t))} variables, '
+              f'{sum(1 for n, v, _ in topo_vars(t) if v and v[0] == 0.0)} of them optional branches')

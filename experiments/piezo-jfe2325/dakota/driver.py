@@ -144,6 +144,10 @@ def main():
     if args[0] == '--corners':
         corners = json.load(open(args[1]))['corners']
         args = args[2:]
+    topo = None
+    if args[0] == '--topo':
+        topo = int(args[1])
+        args = args[2:]
     pfile, rfile = args
     var, asv, meta = read_params(pfile)
     # scaled variables keep the optimizer's steps on similar scales:
@@ -162,7 +166,9 @@ def main():
     # through a ratio, then snaps to the nearest buildable value, so the
     # search spends its runs near the 20 dB gain and a sane drain rail
     import make_studies as _ms
-    for name, (base, series_vals, _doc) in _ms.RATIOS.items():
+    if topo is not None:
+        design['topo'] = topo
+    for name, (base, series_vals, _doc) in (_ms.topo_ratios(topo) if topo else _ms.RATIOS).items():
         r = design.pop(name + '_ratio', None)
         if r is not None:
             target = r * design[base]

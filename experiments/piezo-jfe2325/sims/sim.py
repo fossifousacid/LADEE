@@ -99,7 +99,7 @@ def process_from(params):
 
 
 def design_from(params):
-    return {k: params[k] for k in circuit.DEFAULT if k in params}
+    return {k: params[k] for k in circuit.ALL_KEYS if k in params}
 
 
 # --------------------------------------------------------------------------
@@ -120,16 +120,46 @@ class Ng:
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def run(self, body, control, timeout=None, retry=True):
-        out, vals = self._run_checked(body, control, timeout)
-        if retry and re.search(r'^tran ', control, re.M) and 'imestep too small' in out and 'cshunt' not in body:
-            # ASSUMPTION/NOTE: one retry with 1 fF from every node to ground
-            # (.options cshunt), far below the board parasitics already in
-            # the netlist. Some corners (gates near forward conduction at
-            # -40 C) stall the vendor op-amp model's first steps without it.
-            # Not used where the vendor model clips (retry=False): there the
-            # retry crawls for minutes and the run goes to OPBEH instead.
-            self.retries = getattr(self, 'retries', 0) + 1
-            out, vals = self._run_checked(body + '.options cshunt=1e-15\n', control, timeout)
+        noise = bool(re.search(r'^noise ', control, re.M))
+        first = 'sparse' if noise else self.solver
+        out, vals = self._attempt(first, body, control, timeout, retry)
+        if retry and not noise and _op_failed(out):
+            # NOTE: the rest point is sometimes found only with KLU (solve_op
+            # falls back to it), and a later deck can then fail under KLU
+            # where the sparse solver runs, or the other way round. One retry
+            # with the other solver; the rest-point check still applies.
+            other = 'klu' if first == 'sparse' else 'sparse'
+            self.solver_retries = getattr(self, 'solver_retries', 0) + 1
+            out2, vals2 = self._attempt(other, body, control, timeout, retry)
+            if not _op_failed(out2):
+                out, vals = out2, vals2
+        return out, vals
+
+    def _attempt(self, solver, body, control, timeout, retry):
+        keep, self.solver = self.solver, solver
+        try:
+            out, vals = self._run_checked(body, control, timeout)
+            if retry and re.search(r'^tran ', control, re.M) and 'imestep too small' in out and 'cshunt' not in body:
+                # ASSUMPTION/NOTE: one retry with 1 fF from every node to ground
+                # (.options cshunt), far below the board parasitics already in
+                # the netlist. Some corners (gates near forward conduction at
+                # -40 C) stall the vendor op-amp model's first steps without it.
+                # Not used where the vendor model clips (retry=False): there the
+                # retry crawls for minutes and the run goes to OPBEH instead.
+                self.retries = getattr(self, 'retries', 0) + 1
+                out, vals = self._run_checked(body + '.options cshunt=1e-15\n', control, timeout)
+                if 'imestep too small' in out:
+                    # NOTE: then once more with trapezoidal integration (the
+                    # JFET-cascode topologies 5 and 6 stall under Gear in their
+                    # first nanoseconds; trapezoidal runs them)
+                    self.retries += 1
+                    self.trap = True
+                    try:
+                        out, vals = self._run_checked(body + '.options cshunt=1e-15\n', control, timeout)
+                    finally:
+                        self.trap = False
+        finally:
+            self.solver = keep
         return out, vals
 
     def _run_checked(self, body, control, timeout=None):
@@ -158,7 +188,7 @@ class Ng:
             # Trapezoidal stalls on the JFET model's gate-leak switch within
             # 10 ns of t = 0 ('timestep too small'); Gear runs. Step overshoot
             # is cross-checked against the AC closed-loop peaking.
-            opts += '.options method=gear maxord=2\n'
+            opts += '.options method=trap\n' if getattr(self, 'trap', False) else '.options method=gear maxord=2\n'
         text = '* pz\n' + opts + body + self.nodeset + '.control\nset wr_singlescale\nset wr_vecnames\n' + \
             control + '\nquit\n.endc\n.end\n'
         path = os.path.join(self.dir, 'deck.cir')
@@ -202,8 +232,7 @@ def m_static(d):
     return {'cap_max': max(caps.values())}
 
 
-OP_NODES = ('G1', 'G2', 'S1', 'S2', 'D1', 'D2', 'T', 'VX', 'AO', 'BO', 'AP', 'AM', 'BM', 'OUT',
-            'AOF', 'BOF', 'PZP', 'PZN', 'VCC', 'VEE')
+OP_NODES = circuit.op_nodes({'topo': 1})   # set per design by solve_op (circuit.op_nodes)
 
 
 HOLD_L = 1e12    # gate holder inductance (H); see solve_op and circuit.netlist
@@ -341,14 +370,21 @@ def solve_op(ng, d, p):
          has none.
     Any step not converging, or a gate with no balance in GATE_LO..GATE_HI, is a
     failure (LESSONS), with the reason in ng.why."""
+    global OP_NODES, GATE_LO, GATE_HI
+    topo = circuit.topo_of(d)
+    OP_NODES = circuit.op_nodes(d)
+    GATE_LO, GATE_HI = circuit.GATE_RANGE[topo]
+    ideal = topo in circuit.IDEAL_SPLIT
     p.pop('hold', None)
     ng.nodeset = ''
-    oa = (0.0, 0.0)
+    # topo 7: the op amps hold the drains, so the split search keeps them in
+    # the circuit as ideal amplifiers and skips the op-amps-alone step
+    oa = ('ideal', 'ideal') if ideal else (0.0, 0.0)
     net = circuit.netlist(d, p, src='VPZ PZP PZN DC 0', opamps_as=oa)
     sw = None
     for solver in ('sparse', 'klu'):
         ng.solver = solver
-        sw = _gate_sweep(ng, net)
+        sw = _gate_sweep(ng, net, lo=GATE_LO, hi=GATE_HI)
         if sw is not None:
             break
     if sw is None:
@@ -370,6 +406,9 @@ def solve_op(ng, d, p):
             ng.nodeset = ''
             return None
         r1, r2, vj = res
+        if ideal:
+            vo = vj
+            break
         jn = ng.nodeset
         ng.nodeset = ''
         good, vo = _op_once(ng, circuit.netlist(d, p, src='VPZ PZP PZN DC 0', jfets_as=(vj['S1'], vj['S2'])))
@@ -386,7 +425,7 @@ def solve_op(ng, d, p):
         ng.why = 'op: a gate has no balance point in the searched range'
         return None
     start = {n: vj[n] for n in OP_NODES}
-    for n in ('AO', 'BO', 'AP', 'AM', 'BM', 'AOF', 'BOF', 'OUT'):
+    for n in circuit.op_side(d):
         start[n] = vo[n]
     start['G1'], start['G2'] = r1, r2
     p['hold'] = (r1, r2, 'L')
@@ -473,19 +512,31 @@ def m_op(ng, d, p):
     v = {k.lower(): x for k, x in v.items()}
     dT = ng.temp - TNOM
     marg, vds_max, vgs = [], [], []
-    for j in ('1', '2'):
+    for g, s_, dn, j in circuit.JFETS[circuit.topo_of(d)]:   # every JFET, cascodes included
+        g, s_, dn = g.lower(), s_.lower(), dn.lower()
         vto = -abs(p['vp' + j]) + 2.5e-3 * dT          # VTOTC = 2.5 mV/K in the model
-        vgsj = v['g' + j] - v['s' + j]
-        vdsj = v['d' + j] - v['s' + j]
+        vgsj = v[g] - v[s_]
+        vdsj = v[dn] - v[s_]
         vdsat = max(vgsj - vto, 0.0)
         marg.append(vdsj - vdsat)
-        vds_max.append(max(vdsj, v['d' + j] - v['g' + j]))
+        vds_max.append(max(vdsj, v[dn] - v[g]))
         vgs.append(vgsj)
+    # hybrid cascodes (circuit.CASC_OTHER). ASSUMPTION: the same 0.5 V margin
+    # rule, measured above VCE(sat) = 0.3 V for the BC847C (its datasheet's
+    # VCE(sat) at 10 mA, 0.5 mA base) and above VGS - VTO for the 2N7002
+    # (VTO = 2.154 V in the Diodes model)
+    for kind, g, s_, dn in circuit.CASC_OTHER.get(circuit.topo_of(d), ()):
+        g, s_, dn = g.lower(), s_.lower(), dn.lower()
+        vds = v[dn] - v[s_]
+        sat = 0.3 if kind == 'bjt' else max(v[g] - v[s_] - 2.154, 0.0)
+        marg.append(vds - sat)
+        vds_max.append(max(vds, v[dn] - v[g]))
     power = 18.0 * v['ipos'] + 18.0 * v['ineg']
     return {'op_ok': 1.0, 'vds_sat': min(marg), 'vds_max': max(vds_max),
             'vgs1': vgs[0], 'vgs2': vgs[1], 'power_mw': power * 1e3,
-            'out_dc': v['out'], 'ao_dc': v['ao'], 'opamp_in_dc': max(abs(v['ap']), abs(v['am'])),
-            'vt': v['t']}
+            'out_dc': v['out'], 'ao_dc': v['ao'],
+            'opamp_in_dc': max(abs(v[n.lower()]) for n in circuit.OPAMP_INPUTS[circuit.topo_of(d)]),
+            'vt': v.get('t', float('nan'))}
 
 
 def m_ac(ng, d, p):
@@ -780,7 +831,7 @@ def m_noise(ng, d, p, gain_db):
     net = circuit.netlist(d, p, src='VPZ PZP PZN DC 0 AC 1')
     ctl = ('noise v(OUT) VPZ dec 50 20 20k\nsetplot noise1\n'
            'let on = onoise_spectrum\nwrdata nz.dat on\n')
-    out, _ = ng.run(net, ctl)
+    out, _ = ng.run(net, ctl)      # run() uses the sparse solver: KLU has no noise analysis
     t = ng.table('nz.dat')
     if t is None or _op_failed(out):
         return {'noise_ok': 0.0}
@@ -792,7 +843,7 @@ def m_noise(ng, d, p, gain_db):
             'noise_dbv_in': 20 * math.log10(tot / g)}
 
 
-HOLD_R_TRAN = 1e12
+HOLD_R_TRAN = 'S'   # switched holder (circuit.netlist): stiff at the transient's op, 1 Tohm after 1 ns
 
 
 def tran_netlist(d, p, **kw):

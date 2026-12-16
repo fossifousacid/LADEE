@@ -81,5 +81,14 @@ change the results come first.
 24. **Run limits.** A run that does not finish counts as a failure. Start-up runs are cut
     at 60 s, recovery runs at 120 s, THD runs at 90 s and every other run at 120 s;
     passing designs finish them in seconds.
-25. **Tools.** ngspice 42 (KLU), Dakota 6.16 (MOGA, seed 4242; LHS, seed 777), Python 3 with
+25. **Solver fallback.** ngspice's KLU solver has no noise analysis, and a few decks fail
+    under one solver but run under the other. Noise decks always use the sparse solver,
+    and any other deck that fails is run once more with the other solver. Before this fix
+    the search counted such designs as failures, which can only have left good designs out;
+    in verification it failed 3 of design A's 100 Monte Carlo samples, which pass after it.
+26. **Corners for the optimizer, effect.** The 5-corner worst case under-states the 33-corner
+    worst case: design A's noise is 1.45 µV over 5 corners and 2.03 µV over 33, its power
+    144 mW and 154 mW. The frontier is ranked on the 5-corner figures; RESULTS.md gives
+    both.
+27. **Tools.** ngspice 42 (KLU), Dakota 6.16 (MOGA, seed 4242; LHS, seed 777), Python 3 with
     numpy and scipy.
