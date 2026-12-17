@@ -170,7 +170,6 @@ change the results come first.
     30 minutes) leaves the rest of its batch's slots idle.
 40. **Phase-1 designs on the fixed simulator.** The five phase-1 designs (A to E) were
     re-evaluated after the item-33 fixes (dakota/phase1_recheck). All five still pass;
-    worst-corner noise 1.45 to 1.64 µV. Phase 1 used topology 1 with the gate-to-ground
-    path the island fix adds only in the op-amp-alone step, so it was not affected.
+    worst-corner noise 1.45 to 1.64 µV, so the fixes did not change their verdict.
 41. **Monte Carlo for every topology.** scripts/verify.py drew its Monte Carlo parts from a
     fixed topology-1 list; it now takes them from the design's own fitted parts.
