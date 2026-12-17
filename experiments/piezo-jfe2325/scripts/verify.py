@@ -26,12 +26,6 @@ import circuit  # noqa: E402
 import preflight  # noqa: E402
 from spot import jobs  # noqa: E402
 
-PARTS = {  # Monte Carlo multiplier -> tolerance class
-    'rs1': 'rs', 'rs2': 'rs', 'rf1': 'rf', 'rf2': 'rf', 'rd1': 'rd', 'rd2': 'rd', 'ri1': 'ri', 'ri2': 'ri',
-    'rz1': 'rz', 'rz2': 'rz', 'rt': 'rt', 'riso': 'riso', 'rx': 'rx', 'ry': 'ry', 'cx': 'cx',
-    'cin1': 'cin', 'cin2': 'cin', 'cc1': 'cc', 'cc2': 'cc', 'cg1': 'cg', 'cg2': 'cg', 'cb': 'cb',
-    'cdec_ep': 'cdec_e', 'cdec_en': 'cdec_e', 'cdec_cp': 'cdec_c', 'cdec_cn': 'cdec_c',
-}
 METRICS = [r[3] for r in preflight.REQS if r[3]]
 
 
@@ -71,7 +65,9 @@ def mc_study(name, design, n, seed):
     norm = [('idss', 360e-6, 140e-6 / 3, 220e-6, 500e-6), ('vp', 1.0, 0.2 / 3, 0.8, 1.2),
             ('d_idss', 0.0, 0.05 / 3, -0.05, 0.05), ('d_vp', 0.0, 0.03 / 3, -0.03, 0.03),
             ('cpz', 1e-9, 0.2e-9 / 3, 0.8e-9, 1.2e-9)]
-    for part, cls in PARTS.items():
+    # every part this design fits, with its tolerance class (any topology;
+    # phase 1 had a fixed topology-1 list here)
+    for part, cls in circuit.parts(design).items():
         t = circuit.TOL[cls]
         norm.append((f'm_{part}', 1.0, t / 3, 1 - t, 1 + t))
     uni = [('temp', -40.0, 70.0), ('par_scale', 0.5, 1.5)]
