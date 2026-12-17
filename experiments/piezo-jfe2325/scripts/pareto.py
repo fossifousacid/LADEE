@@ -27,9 +27,15 @@ NAMES = list(OBJ_SENSE) + [c for c, _, _ in moga.CON]
 
 
 def read_bounds(text):
-    """{constraint descriptor: (lower, upper)} from a MOGA's Dakota input."""
-    lo = [float(x) for x in re.search(r'lower_bounds = ([^\n]+)', text).group(1).split()]
-    hi = [float(x) for x in re.search(r'upper_bounds = ([^\n]+)', text).group(1).split()]
+    """{constraint descriptor: (lower, upper)} from a MOGA's stored study:
+    the spec as JSON (Dakota 7 runs), or the Dakota input text (older runs)."""
+    if text.lstrip().startswith('{'):
+        con = json.loads(text)['responses']['response_type']['objective_functions'][
+            'nonlinear_inequality_constraints']
+        lo, hi = con['lower_bounds'], con['upper_bounds']
+    else:
+        lo = [float(x) for x in re.search(r'lower_bounds = ([^\n]+)', text).group(1).split()]
+        hi = [float(x) for x in re.search(r'upper_bounds = ([^\n]+)', text).group(1).split()]
     return {n: (a, b) for n, a, b in zip([c for c, _, _ in moga.CON], lo, hi)}
 
 

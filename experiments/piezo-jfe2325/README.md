@@ -24,8 +24,9 @@ reached with the general tooling below.
 | `spot/aws/` | An SQS and S3 path for EC2 Spot (never deployed). |
 | `spot/cost_estimate.py`, `spot/fly/cost_fly.py` | Cost estimates for a study on spot capacity. |
 
-Inside the flake's shell (`nix develop ./nix`, then `nix run ./nix#dakota-env` once),
-studies run under Dakota's own Python through `pz-dakota-python`:
+Inside the flake's shell (`nix develop ./nix`; the first time compiles Dakota 7.0.0
+from source, about an hour), studies run under Dakota's own Python through
+`pz-dakota-python`, built with Dakota 7's Python API (`dakota.study`):
 
     pz-dakota-python dakota/moga.py topo=7
     pz-dakota-python dakota/mc.py A "$(cat results/A/design.json)"

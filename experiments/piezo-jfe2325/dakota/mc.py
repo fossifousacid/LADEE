@@ -33,36 +33,32 @@ NORMAL = [  # name, mean, sigma, lower, upper
 UNIFORM = [('temp', -40.0, 70.0), ('par_scale', 0.5, 1.5)]
 
 
-def dakota_input(name, design, n, seed, batch_size):
-    """The LHS study's Dakota input for this design."""
+def spec(design, n, seed):
+    """The LHS study for this design, as data for study.run (Dakota 7's
+    Python API takes each block's options as the dict form of its JSON input)."""
     norm = list(NORMAL)
     for part, cls in circuit.parts(design).items():   # every part this design fits
         t = circuit.TOL[cls]
         norm.append((f'm_{part}', 1.0, t / 3, 1 - t, 1 + t))
-    f = lambda xs: ' '.join(f'{x:.8g}' for x in xs)
-    lines = [f'# written by dakota/mc.py: Monte Carlo of design {name}']
-    lines += study.environment_block()
-    lines += ['method', '  sampling', '    sample_type lhs', f'    samples = {n}', f'    seed = {seed}',
-              'variables',
-              f'  normal_uncertain = {len(norm)}',
-              '    means = ' + f(x[1] for x in norm), '    std_deviations = ' + f(x[2] for x in norm),
-              '    lower_bounds = ' + f(x[3] for x in norm), '    upper_bounds = ' + f(x[4] for x in norm),
-              '    descriptors = ' + ' '.join(f"'{x[0]}'" for x in norm),
-              f'  uniform_uncertain = {len(UNIFORM)}',
-              '    lower_bounds = ' + f(x[1] for x in UNIFORM), '    upper_bounds = ' + f(x[2] for x in UNIFORM),
-              '    descriptors = ' + ' '.join(f"'{x[0]}'" for x in UNIFORM)]
-    lines += study.interface_block(batch_size)
-    lines += ['responses', f'  response_functions = {len(METRICS)}',
-              '  descriptors = ' + ' '.join(f"'{m}'" for m in METRICS),
-              '  no_gradients', '  no_hessians']
-    return '\n'.join(lines) + '\n'
+    col = lambda rows, i: [float(r[i]) for r in rows]
+    return {
+        'method': {'sampling': {'sample_type': {'lhs': True}, 'samples': n, 'seed': seed}},
+        'variables': {
+            'normal_uncertain': {'count': len(norm), 'means': col(norm, 1), 'std_deviations': col(norm, 2),
+                                 'lower_bounds': col(norm, 3), 'upper_bounds': col(norm, 4),
+                                 'descriptors': [x[0] for x in norm]},
+            'uniform_uncertain': {'count': len(UNIFORM), 'lower_bounds': col(UNIFORM, 1),
+                                  'upper_bounds': col(UNIFORM, 2), 'descriptors': [x[0] for x in UNIFORM]}},
+        'responses': {'response_type': {'response_functions': {'count': len(METRICS)}},
+                      'descriptors': list(METRICS),
+                      'gradient_type': {'no_gradients': True}, 'hessian_type': {'no_hessians': True}},
+    }
 
 
 def run(name, design, n=100, seed=777, mode='local', workers=None, db=None):
     """Run the Monte Carlo of `design`; returns the run id in the store."""
-    text = dakota_input(name, design, n, seed, batch_size=n)
-    return study.run(f'mc_{name}', text, 'piezo', fail_values=[-999.0] * len(METRICS),
-                     fixed=design, mode=mode, workers=workers, db=db, seed=seed)
+    return study.run(f'mc_{name}', spec(design, n, seed), 'piezo', fail_values=[-999.0] * len(METRICS),
+                     fixed=design, mode=mode, workers=workers, db=db, seed=seed, batch_size=n)
 
 
 def samples(name, run_id=None, db=None):

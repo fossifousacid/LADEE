@@ -6,7 +6,8 @@
 #   1. single-user Nix, with flakes on
 #   2. the flake's ngspice, from its binary cache with local builds forbidden
 #      (so a setup that succeeds compiled nothing), then its dev shell
-#   3. Dakota, from the flake's pinned conda-forge package list
+#   3. Dakota 7, compiled from the flake's pinned source release (the one
+#      step that compiles: about an hour on 8 cores)
 # Writes ~/setup.done and ~/nixenv/versions.txt, or ~/setup.failed.
 export HOME=/home/sprite USER=sprite
 export PATH=$HOME/.nix-profile/bin:$PATH
@@ -28,11 +29,11 @@ mkdir -p $HOME/.config/nix
 printf 'experimental-features = nix-command flakes\naccept-flake-config = true\n' > $HOME/.config/nix/nix.conf
 mkdir -p $HOME/nixenv && cd $HOME/nixenv
 { nix build "$FLAKE#ngspice" --no-link --max-jobs 0 &&
-  nix develop "$FLAKE" --profile $HOME/nixenv/dev -c true &&
-  nix run "$FLAKE#dakota-env"; } > build.log 2>&1
+  nix build "$FLAKE#dakota" --no-link -L --cores "$(( $(nproc) - 1 ))" &&
+  nix develop "$FLAKE" --profile $HOME/nixenv/dev -c true; } > build.log 2>&1
 R=$?
 if [ $R = 0 ]; then
-  nix develop "$FLAKE" -c bash -c 'ngspice -v 2>&1 | grep -Ei "ngspice-|solver"; python3 -c "import sys,numpy,scipy,matplotlib;print(\"python\",sys.version.split()[0],\"numpy\",numpy.__version__,\"scipy\",scipy.__version__,\"matplotlib\",matplotlib.__version__)"; git --version; $DAKOTA -v | head -1' > versions.txt 2>&1
+  nix develop "$FLAKE" -c bash -c 'ngspice -v 2>&1 | grep -Ei "ngspice-|solver"; python3 -c "import sys,numpy,scipy,matplotlib;print(\"python\",sys.version.split()[0],\"numpy\",numpy.__version__,\"scipy\",scipy.__version__,\"matplotlib\",matplotlib.__version__)"; git --version; $DAKOTA -v | head -1; pz-dakota-python -c "import dakota.study, pydantic, numpy, sys; print(\"dakota python\", sys.version.split()[0], \"pydantic\", pydantic.__version__, \"numpy\", numpy.__version__)"' > versions.txt 2>&1
   touch $HOME/setup.done
 else
   echo "setup=$R (see ~/nixenv/build.log)" > $HOME/setup.failed

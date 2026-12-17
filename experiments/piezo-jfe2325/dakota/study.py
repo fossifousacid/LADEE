@@ -1,19 +1,28 @@
-"""Run one Dakota study from Python, through Dakota's own library API.
+"""Run one Dakota study from Python, through Dakota 7's Python API.
 
-Dakota 6.16 (conda-forge, pinned in nix/) ships `dakota.environment`, a
-Python module that runs Dakota inside this process:
+Dakota 7.0 (built from source in nix/) has `dakota.study`: a study is put
+together from Python objects, leaves first, with no input file:
 
-    study = dakota.environment.study(callbacks={'piezo': fn}, input_string=text)
-    study.execute()
+    st = Study(config)
+    v = st.variables({...}); r = st.responses(v, {...})
+    i = st.interface({...}, callback=fn)
+    st.run(st.method.moga(st.model.simulation(v, i, r), {...}))
 
-With `interface python analysis_driver = 'piezo'` and `batch`, Dakota hands
-`fn` a list of evaluations at a time (one dict each: variable values and
-labels, the active set) and takes back a list of {'fns': [...]}. Here each
+Each block's options are the dict form of Dakota's JSON input (the keyword
+reference gives the names). A study here is a `spec`, plain data:
+
+    {'method': {'moga': {...}}, 'variables': {...}, 'responses': {...}}
+
+which is checked (specs/preflight.py) and stored with the run as JSON.
+
+The interface is Dakota's `python` interface with `batch`: Dakota hands `fn`
+a list of evaluations at a time (one dict each: variable values and labels,
+the active set) and takes back a list of {'fns': [...]}. Here each
 evaluation becomes one job (a design plus the corners to run it at), the
 whole batch goes on a queue at once (dispatch.py), and the worst cases over
 corners go back to Dakota. Every evaluation is written to the store
 (store.py), and an evaluation already in the store for this study is not
-simulated again.
+simulated again (so Dakota writes no restart file).
 
 Dakota runs in a temporary folder, so the files it writes on its own
 (LHS_*.out, JEGA's logs) never land in the repository; its console output
@@ -40,18 +49,27 @@ NOT_RUN = -1.0   # a check the sample never reached (it stopped at an earlier fa
 
 
 def load_dakota():
-    """Import dakota.environment from the Dakota install at $DAKOTA_ENV.
+    """dakota.study, from the Dakota on PYTHONPATH (pz-dakota-python sets it)."""
+    import dakota.study
+    return dakota.study
 
-    conda-forge puts `dakota.environment` in share/dakota/Python/dakota/,
-    beside a regular `dakota` package in site-packages, so it is added to
-    that package's search path rather than found through PYTHONPATH."""
-    prefix = os.environ.get('DAKOTA_ENV', sys.prefix)
-    import dakota
-    extra = os.path.join(prefix, 'share', 'dakota', 'Python', 'dakota')
-    if extra not in dakota.__path__:
-        dakota.__path__.append(extra)
-    import dakota.environment as env
-    return env
+
+def method_of(spec):
+    """(method name, its options) of a spec."""
+    (kind, cfg), = spec['method'].items()
+    return kind, cfg
+
+
+def build(st, spec, callback, batch_size):
+    """The spec as Dakota objects in study `st`; returns the top method."""
+    v = st.variables(spec['variables'])
+    r = st.responses(v, spec['responses'])
+    batch = {'size': batch_size} if batch_size else {}
+    i = st.interface({'concurrency': {'batch': batch},
+                      'deactivate': {'restart_file': True}}, callback=callback)
+    m = st.model.simulation(v, i, r)
+    kind, cfg = method_of(spec)
+    return getattr(st.method, kind)(m, cfg)
 
 
 def to_design(var, fixed=None, ratios=None, keep_temp=True):
@@ -113,12 +131,13 @@ def variables(p):
     return v
 
 
-def run(name, dakota_input, sim, fail_values, corners=None, fixed=None, ratios=None, files=None,
-        mode='local', workers=None, db=None, seed=11, check=True):
+def run(name, spec, sim, fail_values, corners=None, fixed=None, ratios=None, files=None,
+        mode='local', workers=None, db=None, seed=11, check=True, batch_size=None):
     """Run one study and store every evaluation under `name`.
 
-    dakota_input  the Dakota input text; its interface block must be
-                  `python analysis_driver = 'piezo'` with `batch`
+    spec          the study as data: {'method': {name: options},
+                  'variables': options, 'responses': options} (see above)
+    batch_size    most evaluations Dakota hands over at once (None: no limit)
     corners       list of corners to run every design at (optimization);
                   None: each evaluation is one Monte Carlo sample, and a
                   variable named temp sets its temperature
@@ -130,11 +149,12 @@ def run(name, dakota_input, sim, fail_values, corners=None, fixed=None, ratios=N
     Returns the run id in the store."""
     import manifest, preflight
     if check:
-        rc = preflight.check(dakota_input, sim, corners=corners, name=name)
+        rc = preflight.check(spec, sim, corners=corners, name=name)
         if rc:
             raise SystemExit(f'{name}: preflight refused the run')
+    text = json.dumps(spec, indent=1)
     con = store.connect(db)
-    run_id = store.start_run(con, name, dakota_input, manifest.collect(name, dakota_input, sim, mode))
+    run_id = store.start_run(con, name, text, manifest.collect(name, spec, sim, mode))
     counter = {'n': 0, 'reused': 0, 'failed': 0, 't0': time.time()}
 
     def say(msg):
@@ -179,7 +199,11 @@ def run(name, dakota_input, sim, fail_values, corners=None, fixed=None, ratios=N
                 if failed:
                     counter['failed'] += 1
                     vals = list(fail_values)
-                store.add_eval(con, run_id, name, eval_id, key, job['design'], result,
+                # a Monte Carlo sample's temperature is part of what was drawn
+                stored = job['design']
+                if corners is None:
+                    stored = dict(job['design'], temp=job['corners'][0]['temp'])
+                store.add_eval(con, run_id, name, eval_id, key, stored, result,
                                dict(zip(labels, vals)), failed)
                 out.append({'fns': [float(v) for v in vals]})
             con.commit()
@@ -194,9 +218,12 @@ def run(name, dakota_input, sim, fail_values, corners=None, fixed=None, ratios=N
             os.chdir(work)
             for fname, text in (files or {}).items():
                 open(fname, 'w').write(text)
-            env = load_dakota()
-            study = env.study(callbacks={'piezo': evaluate}, input_string=dakota_input)
-            study.execute()
+            ds = load_dakota()
+            config = ds.StudyConfig()
+            config.output.output_file = 'dakota.out'
+            config.output.error_file = 'dakota.err'
+            st = ds.Study(config)
+            st.run(build(st, spec, evaluate, batch_size))
         except Exception as e:  # noqa: BLE001
             rc = 1
             say(f'Dakota stopped: {e}')
@@ -217,18 +244,3 @@ def run(name, dakota_input, sim, fail_values, corners=None, fixed=None, ratios=N
     if rc:
         raise SystemExit(rc)
     return run_id
-
-
-def environment_block():
-    """The environment block: Dakota's console output goes to dakota.out and
-    dakota.err, which are kept with the run in the store. (No tabular file:
-    every evaluation is in the store.)"""
-    return ['environment', "  output_file = 'dakota.out'", "  error_file = 'dakota.err'"]
-
-
-def interface_block(batch_size):
-    """The interface block every study uses: Dakota calls evaluate() above."""
-    return ['interface',
-            '  python',
-            "    analysis_driver = 'piezo'",
-            f'  batch size = {batch_size}']

@@ -2,7 +2,7 @@
 """The gate between SPEC.md and a Dakota run.
 
     python3 specs/preflight.py separate            # run the good/bad tests (slow, ~2 min on 4 cores)
-    python3 specs/preflight.py check <study.in> --sim piezo [--corners corners_opt.json]
+    python3 specs/preflight.py check <study.json> --sim piezo [--corners corners_opt.json]
     python3 specs/preflight.py report <study name>   # from the store
 
 dakota/study.py calls check() before every run and report_text() after it.
@@ -139,28 +139,22 @@ def separate():
 
 
 # ---------------------------------------------------------------- study file
-def parse_study(text):
-    """The parts of a Dakota input text the checks need."""
-    text_nc = re.sub(r'#.*', '', text)
-
-    def strings(key):
-        m = re.search(key + r'\s*=?\s*((?:\s*\'[^\']*\'|\s*"[^"]*")+)', text_nc)
-        return re.findall(r'[\'"]([^\'"]*)[\'"]', m.group(1)) if m else []
-
-    def numbers(key):
-        m = re.search(key + r'\s*=?\s*((?:\s*[-+0-9.eE]+)+)', text_nc)
-        return [float(x) for x in m.group(1).split()] if m else []
-
-    st = {'text': text_nc}
-    st['kind'] = 'sampling' if re.search(r'^\s*sampling\b', text_nc, re.M) else (
-        'opt' if re.search(r'\bmoga\b|\bsoga\b|\bcoliny|\bmesh_adaptive|\bnowpac|\bncsu_direct', text_nc) else 'other')
-    st['descriptors'] = strings(r'responses\b[\s\S]*?descriptors')
-    m = re.search(r'objective_functions\s*=?\s*(\d+)', text_nc)
-    st['n_obj'] = int(m.group(1)) if m else 0
-    m = re.search(r'nonlinear_inequality_constraints\s*=?\s*(\d+)', text_nc)
-    st['n_con'] = int(m.group(1)) if m else 0
-    st['lower'] = numbers(r'nonlinear_inequality_constraints\s*=?\s*\d+[\s\S]*?lower_bounds')
-    st['upper'] = numbers(r'nonlinear_inequality_constraints\s*=?\s*\d+[\s\S]*?upper_bounds')
+def parse_study(spec):
+    """The parts of a study (study.run's spec: Dakota 7 JSON-form blocks)
+    the checks need."""
+    (method, mcfg), = spec['method'].items()
+    rt = spec['responses'].get('response_type', {})
+    st = {'method': method, 'seed': mcfg.get('seed')}
+    st['kind'] = 'sampling' if method == 'sampling' else (
+        'opt' if method in ('moga', 'soga') or method.startswith(('coliny', 'mesh_adaptive', 'nowpac', 'ncsu'))
+        else 'other')
+    st['descriptors'] = list(spec['responses'].get('descriptors', []))
+    obj = rt.get('objective_functions', {})
+    con = obj.get('nonlinear_inequality_constraints', {})
+    st['n_obj'] = obj.get('count', 0)
+    st['n_con'] = con.get('count', 0)
+    st['lower'] = list(con.get('lower_bounds', []))
+    st['upper'] = list(con.get('upper_bounds', []))
     return st
 
 
@@ -177,10 +171,10 @@ def split_desc(desc):
     return base, side, neg
 
 
-def check(text, simname, corners=None, name='study'):
+def check(spec, simname, corners=None, name='study'):
     """Print the checks and return 0 if the study may run, 1 if not.
-    text is the Dakota input; corners the list of corners an optimization
-    runs every design at."""
+    spec is the study (study.run's); corners the list of corners an
+    optimization runs every design at."""
     errs, notes = [], []
     sys.path.insert(0, ROOT)
     from spot import jobs
@@ -195,7 +189,7 @@ def check(text, simname, corners=None, name='study'):
             errs.append('specs/separation.json is stale (simulator code changed): rerun `separate`')
         if not sep.get('ok'):
             errs.append('separation.json: a check did not separate good from bad, or a self-test failed')
-    st = parse_study(text)
+    st = parse_study(spec)
     desc = st['descriptors']
     if not desc:
         errs.append('no response descriptors found in the study')
@@ -228,13 +222,13 @@ def check(text, simname, corners=None, name='study'):
             errs.append('optimization study runs at no corners')
         else:
             notes.append(f'corners: {len(corners)}')
-        if not re.search(r'\bseed\s*=?\s*\d+', st['text']):
+        if not isinstance(st['seed'], int):
             errs.append('no seed in the study')
     elif st['kind'] == 'sampling':
         for rid, text, kind, metric, worst, limit, _ in REQS:
             if kind in ('hard', 'safety', 'objective') and metric not in desc:
                 errs.append(f'{rid}: response {metric} missing from the sampling study')
-        if not re.search(r'\bseed\s*=?\s*\d+', st['text']):
+        if not isinstance(st['seed'], int):
             errs.append('no seed in the study')
     else:
         errs.append('study is neither an optimization nor a sampling study')
@@ -295,7 +289,7 @@ if __name__ == '__main__':
         corners = None
         if '--corners' in a:
             corners = json.load(open(a[a.index('--corners') + 1]))['corners']
-        sys.exit(check(open(a[1]).read(), simname, corners, os.path.basename(a[1])))
+        sys.exit(check(json.load(open(a[1])), simname, corners, os.path.basename(a[1])))
     if a and a[0] == 'report':
         sys.path.insert(0, os.path.join(ROOT, 'dakota'))
         import store

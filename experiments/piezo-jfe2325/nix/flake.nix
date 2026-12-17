@@ -75,6 +75,11 @@
           "-DCMAKE_BUILD_TYPE=Release"
           # bundled third-party packages still say cmake_minimum_required < 3.5
           "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+          # GCC 15 compiles C as C23, where `int f();` takes no arguments;
+          # bundled C (DDACE) is older C
+          "-DCMAKE_C_STANDARD=17"
+          "-DCMAKE_C_EXTENSIONS=ON"
+          "-DCMAKE_Fortran_FLAGS=-fallow-argument-mismatch"
           "-DPython3_EXECUTABLE=${pyDakota}/bin/python3"
           "-DDAKOTA_PYTHON=ON"
           "-DDAKOTA_PYTHON_DIRECT_INTERFACE=ON"

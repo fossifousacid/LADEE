@@ -6,7 +6,7 @@ Dakota's Python API (study.py) and stored in the study store.
     python3 dakota/moga.py topo=7                # moga_t7: topology 7's superstructure
     python3 dakota/moga.py topo=1 seeds=dakota/seeds_t1_frontier.json
         options: pop=48 maxeval=288 seed=4249 batch=48 mode=local workers=8 name=moga_t7
-    (inside the flake's shell, run it with pz-dakota-python)
+    (inside the flake's shell, run it with pz-dakota-python: Dakota 7's Python)
 
 Defaults are the ones the searches ran with: population 48 and 288
 evaluations per topology (seed 4242 + topology), population 40 and 320 for
@@ -194,43 +194,35 @@ def seeds_text(vars_, seeds, ratios):
     return '\n'.join(lines) + '\n'
 
 
-def dakota_input(vars_, seeds, ratios, pop, maxeval, seed, batch, topo=None):
-    """The MOGA's Dakota input."""
-    import study
-    fmt = lambda xs: ' '.join(f'{x:.6g}' for x in xs)
-    lines = ['# written by dakota/moga.py: MOGA over buildable values, every',
-             '# requirement a worst-case constraint over corners_opt.json'
-             + (f', topology {topo}' if topo else '')]
-    lines += study.environment_block()
-    lines += [
-        'method',
-        '  moga',
-        f'    seed = {seed}',
-        f'    population_size = {pop}',
-        f'    max_function_evaluations = {maxeval}',
-        "    initialization_type flat_file = 'seeds.dat'",
-        '    fitness_type domination_count',
-        '    replacement_type below_limit = 6 shrinkage_fraction = 0.9',
-        '    convergence_type metric_tracker percent_change = 0.02 num_generations = 6',
-        '    final_solutions = 40',
-        'variables',
-        '  discrete_design_set',
-        f'    real = {len(vars_)}',
-        f'      elements_per_variable = {" ".join(str(len(v)) for _, v, _ in vars_)}',
-        '      elements = ' + '\n        '.join(fmt(v) for _, v, _ in vars_),
-        "      descriptors = " + ' '.join(f"'{n}'" for n, _, _ in vars_),
-        '      initial_point = ' + fmt(snap(n, as_vars(seeds[0], ratios)[n], vars_) for n, _, _ in vars_)]
-    lines += study.interface_block(batch)
-    lines += [
-        'responses',
-        f'  objective_functions = {len(OBJ)}',
-        f'  nonlinear_inequality_constraints = {len(CON)}',
-        '    lower_bounds = ' + fmt(lo if lo is not None else -1e30 for _, lo, _ in CON),
-        '    upper_bounds = ' + fmt(hi if hi is not None else 1e30 for _, _, hi in CON),
-        '  descriptors = ' + ' '.join(f"'{x}'" for x in OBJ + [c for c, _, _ in CON]),
-        '  no_gradients',
-        '  no_hessians']
-    return '\n'.join(lines) + '\n'
+def spec(vars_, seeds, ratios, pop, maxeval, seed):
+    """The MOGA as data for study.run (Dakota 7's Python API takes each
+    block's options as the dict form of its JSON input). Dakota reads the
+    starting population from seeds.dat (seeds_text), which run() writes
+    next to it."""
+    return {
+        'method': {'moga': {
+            'seed': seed, 'population_size': pop, 'max_function_evaluations': maxeval,
+            'initialization_type': {'flat_file': 'seeds.dat'},
+            'fitness_type': {'domination_count': True},
+            'replacement_type': {'below_limit': {'threshhold': 6, 'shrinkage_fraction': 0.9}},
+            'convergence_type': {'metric_tracker': True, 'percent_change': 0.02, 'num_generations': 6},
+            'final_solutions': 40}},
+        'variables': {'discrete_design_set': {'real': {
+            'count': len(vars_),
+            'elements_per_variable': [len(v) for _, v, _ in vars_],
+            'elements': [float(x) for _, v, _ in vars_ for x in v],
+            'descriptors': [n for n, _, _ in vars_],
+            'initial_point': [snap(n, as_vars(seeds[0], ratios)[n], vars_) for n, _, _ in vars_]}}},
+        'responses': {
+            'response_type': {'objective_functions': {
+                'count': len(OBJ),
+                'nonlinear_inequality_constraints': {
+                    'count': len(CON),
+                    'lower_bounds': [lo if lo is not None else -1e30 for _, lo, _ in CON],
+                    'upper_bounds': [hi if hi is not None else 1e30 for _, _, hi in CON]}}},
+            'descriptors': OBJ + [c for c, _, _ in CON],
+            'gradient_type': {'no_gradients': True}, 'hessian_type': {'no_hessians': True}},
+    }
 
 
 def corners():
@@ -247,8 +239,8 @@ def run(topo=None, extra_seeds=(), pop=None, maxeval=None, seed=None, batch=None
     seed = seed or 4242 + (topo or 0)
     name = name or (f'moga_t{topo}' if topo else 'moga_opt')
     vars_, seeds, ratios = study_vars(topo, extra_seeds)
-    text = dakota_input(vars_, seeds, ratios, pop, maxeval, seed, batch or pop, topo)
-    return study.run(name, text, 'piezo', fail_values=FAILV, corners=corners(),
+    return study.run(name, spec(vars_, seeds, ratios, pop, maxeval, seed), 'piezo', fail_values=FAILV,
+                     corners=corners(), batch_size=batch or pop,
                      fixed={'topo': topo} if topo else None, ratios=ratios,
                      files={'seeds.dat': seeds_text(vars_, seeds, ratios)},
                      mode=mode, workers=workers, db=db, seed=seed)

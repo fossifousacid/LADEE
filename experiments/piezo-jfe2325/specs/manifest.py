@@ -3,7 +3,7 @@ uncommitted changes), which Dakota input and seed, which tool versions, which
 version of SPEC.md, and when it started. dakota/study.py stores it with the
 run in the store; `python3 dakota/store.py list` shows it.
 """
-import datetime, hashlib, os, platform, re, subprocess, sys
+import datetime, hashlib, json, os, platform, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -27,24 +27,23 @@ def now():
 
 
 def dakota_exe():
-    """The Dakota binary: $DAKOTA, else $DAKOTA_ENV/bin/dakota, else dakota on PATH."""
+    """The Dakota binary: $DAKOTA (the flake sets it), else dakota on PATH."""
     if os.environ.get('DAKOTA'):
         return os.environ['DAKOTA']
-    if os.environ.get('DAKOTA_ENV'):
-        return os.path.join(os.environ['DAKOTA_ENV'], 'bin', 'dakota')
     return 'dakota'
 
 
-def collect(name, text, sim, mode):
-    """The manifest of a run of study `name` with Dakota input `text`."""
-    seed = re.search(r'\bseed\s*=\s*(\d+)', text)
+def collect(name, spec, sim, mode):
+    """The manifest of a run of study `name` (study.run's spec)."""
+    text = json.dumps(spec, indent=1)
+    (_, mcfg), = spec['method'].items()
     sys.path.insert(0, os.path.join(ROOT, 'dakota'))
     import dispatch
     sim_py, sim_env = dispatch.sim_python(), dispatch.sim_env()   # the simulator's interpreter, not Dakota's
     commit = sh('git rev-parse HEAD')
     return {
         'study': name, 'study_sha256': hashlib.sha256(text.encode()).hexdigest(),
-        'seed': int(seed.group(1)) if seed else None,
+        'seed': mcfg.get('seed'),
         'sim': sim, 'mode': mode,
         'git_commit': commit or None,
         'git_dirty': bool(sh('git status --porcelain')) if commit else None,
