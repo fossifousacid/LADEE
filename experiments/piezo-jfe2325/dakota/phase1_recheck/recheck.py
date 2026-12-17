@@ -1,5 +1,5 @@
 import json, os, sys, concurrent.futures as cf
-ROOT = '/home/claude/ladee/experiments/piezo-jfe2325'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT); sys.path.insert(0, ROOT + '/sims')
 os.environ['PZ_SIM'] = 'piezo'
 from spot import jobs
@@ -14,7 +14,7 @@ for n in 'ABCDE':
     d = json.load(open(f'{ROOT}/dakota/phase1_recheck/design_{n}.json')); d['topo'] = 1; ds[n] = d
 with cf.ProcessPoolExecutor(4) as ex:
     res = list(ex.map(one, [(n, d, c) for n, d in ds.items() for c in cs]))
-with open('{ROOT}/dakota/phase1_recheck/run_local/evals.jsonl', 'w') as f:
+with open(f'{ROOT}/dakota/phase1_recheck/run_local/evals.jsonl', 'w') as f:
     for i, n in enumerate('ABCDE'):
         cor = [{'name': c['name'], 'metrics': m} for (nn, cn, m) in res if nn == n for c in cs if c['name'] == cn]
         f.write(json.dumps({'eval': str(i + 1), 'job': f'phase1-{n}', 'design': ds[n],
