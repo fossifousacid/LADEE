@@ -173,3 +173,17 @@ change the results come first.
     worst-corner noise 1.45 to 1.64 µV, so the fixes did not change their verdict.
 41. **Monte Carlo for every topology.** scripts/verify.py drew its Monte Carlo parts from a
     fixed topology-1 list; it now takes them from the design's own fitted parts.
+42. **Dakota 7.0.0.** The flake now builds Dakota 7.0.0 (released 2026-11-17) from Sandia's
+    source, pinned on nixpkgs nixos-26.05, with the Python interface and the new
+    `dakota.study` API; mc.py and moga.py use that API instead of input-deck text. Bundled
+    C code needs `-std=gnu17` under GCC 15. mc_A was rerun from its stored input
+    (scripts/rerun_mc.py, study mc_A_v7): the 100 LHS draws for seed 777 are identical to
+    the 6.16 run sample by sample, and all 14 hard requirements pass 100/100 in both.
+    Every metric matches to 1e-6 except THD (paired median difference 16 to 31 %, up to
+    4.2x at 10 mV; distributions agree, KS p 0.44 to 0.96) and recovery time (median
+    0.6 %, at most 3.4 %). The same pattern appeared when mc_A was rerun under 6.16 after
+    the item-33 simulator fixes, so it comes from the simulator and toolchain since the
+    original run, not from Dakota. Which change moves the THD figures has not been
+    isolated. The short topology-1 MOGA check (pop 8, 16 evaluations) ran to exit 0 with
+    13 failed designs: 3 hit the 600 s limit and the rest failed requirements, mostly
+    start-up and operating point, as in item 38.
