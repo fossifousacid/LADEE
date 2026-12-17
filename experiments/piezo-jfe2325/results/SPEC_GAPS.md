@@ -150,3 +150,27 @@ change the results come first.
     explicit package list. The ngspice build is served from a signed binary cache so no
     machine compiles it. Searches ran on four 8-core Fly Sprites. Sprites pause when idle,
     which lost about 2 hours before keep-warm loops were added.
+38. **Start-up counted as failed when it cannot be simulated.** SPEC asks for start-up
+    from 0 V but not what to do when the simulator cannot compute the state with every
+    capacitor discharged. Forced assumption: that design fails start-up (a hard failure).
+    This is the most common failure in phase 2 (for example 92 of about 205 topology-1
+    corners). A rerun of 16 random failing corners on an idle machine showed 11 failing in
+    1 to 4 s (ngspice cannot find the discharged state, or its transient stops), 2 hitting
+    the 60 s limit and 1 the 120 s limit even when idle, and 3 that pass in 19 to 52 s.
+    Those 3 had run out of time only because the Sprites were busy (two searches of 8
+    jobs each on 8 cores), so wall-clock limits make a few results depend on load. All 3
+    failed other requirements anyway, and the 3 designs that failed start-up alone were
+    rerun idle and still failed, so no frontier point changed. A CPU-time limit would
+    remove the load dependence; it was not changed mid-search because the simulator's
+    hash is pinned in specs/separation.json.
+39. **Search housekeeping.** To finish sooner, topologies 8, 10 and 11 were moved to
+    Sprites with spare capacity (their old queue entries carry a DONE note saying where
+    they went), and each study now takes a lock of its own so two queues can never run it
+    at once. Searches run their evaluations in batches, so one slow design (some take over
+    30 minutes) leaves the rest of its batch's slots idle.
+40. **Phase-1 designs on the fixed simulator.** The five phase-1 designs (A to E) were
+    re-evaluated after the item-33 fixes (dakota/phase1_recheck). All five still pass;
+    worst-corner noise 1.45 to 1.64 µV. Phase 1 used topology 1 with the gate-to-ground
+    path the island fix adds only in the op-amp-alone step, so it was not affected.
+41. **Monte Carlo for every topology.** scripts/verify.py drew its Monte Carlo parts from a
+    fixed topology-1 list; it now takes them from the design's own fitted parts.
