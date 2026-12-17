@@ -5,23 +5,18 @@ Carlo sample. Also runs SPEC.md's report-only clip-onset sweep at typical.
 
     python3 scripts/verify.py <name> '<design json>' [--mc 100] [--seed 777] [--skip-corners] [--skip-mc]
 
-Corners run here on a 4-process pool. Monte Carlo is a Dakota LHS study,
-dakota/mc_<name>/mc_<name>.in, run through dakota/run_study.sh so the
-preflight gate and the run manifest apply. Results go to results/<name>/.
-
-Monte Carlo distributions (ASSUMPTIONS where SPEC.md gives a range only):
-- IDSS, pinch-off, the pair mismatch and the piezo capacitance: normal, the
-  SPEC.md range as +-3 sigma, truncated at the range.
-- Each part: normal, its tolerance class (sims/circuit.TOL) as +-3 sigma.
-- Temperature: uniform -40 to 70 C. Board parasitics: one scale factor,
-  uniform 0.5 to 1.5 on every parasitic value.
+Corners run here on a 4-process pool. Monte Carlo is a Dakota LHS study
+(dakota/mc.py, which lists its distributions), stored as mc_<name> in the
+study store, with the preflight gate and the run manifest. Results go to
+results/<name>/.
 """
-import concurrent.futures as cf, json, math, os, subprocess, sys
+import concurrent.futures as cf, json, math, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'sims'))
 sys.path.insert(0, os.path.join(ROOT, 'specs'))
+sys.path.insert(0, os.path.join(ROOT, 'dakota'))
 import circuit  # noqa: E402
 import preflight  # noqa: E402
 from spot import jobs  # noqa: E402
@@ -59,58 +54,6 @@ def corners(name, design, outdir):
     return res
 
 
-def mc_study(name, design, n, seed):
-    sd = os.path.join(ROOT, 'dakota', f'mc_{name}')
-    os.makedirs(sd, exist_ok=True)
-    norm = [('idss', 360e-6, 140e-6 / 3, 220e-6, 500e-6), ('vp', 1.0, 0.2 / 3, 0.8, 1.2),
-            ('d_idss', 0.0, 0.05 / 3, -0.05, 0.05), ('d_vp', 0.0, 0.03 / 3, -0.03, 0.03),
-            ('cpz', 1e-9, 0.2e-9 / 3, 0.8e-9, 1.2e-9)]
-    # every part this design fits, with its tolerance class (any topology;
-    # phase 1 had a fixed topology-1 list here)
-    for part, cls in circuit.parts(design).items():
-        t = circuit.TOL[cls]
-        norm.append((f'm_{part}', 1.0, t / 3, 1 - t, 1 + t))
-    uni = [('temp', -40.0, 70.0), ('par_scale', 0.5, 1.5)]
-    keys = list(design)
-    f = lambda xs: ' '.join(f'{x:.8g}' for x in xs)
-    lines = [
-        f'# written by scripts/verify.py: Monte Carlo of design {name}',
-        'environment', f"  tabular_data tabular_data_file = 'mc_{name}.dat'",
-        'method', '  sampling', '    sample_type lhs', f'    samples = {n}', f'    seed = {seed}',
-        'variables',
-        f'  normal_uncertain = {len(norm)}',
-        '    means = ' + f(x[1] for x in norm), '    std_deviations = ' + f(x[2] for x in norm),
-        '    lower_bounds = ' + f(x[3] for x in norm), '    upper_bounds = ' + f(x[4] for x in norm),
-        '    descriptors = ' + ' '.join(f"'{x[0]}'" for x in norm),
-        f'  uniform_uncertain = {len(uni)}',
-        '    lower_bounds = ' + f(x[1] for x in uni), '    upper_bounds = ' + f(x[2] for x in uni),
-        '    descriptors = ' + ' '.join(f"'{x[0]}'" for x in uni),
-        f'  continuous_state = {len(keys)}',
-        '    initial_state = ' + f(design[k] for k in keys),
-        '    descriptors = ' + ' '.join(f"'{k}'" for k in keys),
-        'interface', '  fork', "    analysis_driver = 'python3 ../driver.py'",
-        "    parameters_file = 'params.in' results_file = 'results.out' file_tag",
-        '  asynchronous evaluation_concurrency = 4',
-        '  failure_capture recover = ' + ' '.join(['-999'] * len(METRICS)),
-        'responses', f'  response_functions = {len(METRICS)}',
-        '  descriptors = ' + ' '.join(f"'{m}'" for m in METRICS),
-        '  no_gradients', '  no_hessians']
-    open(os.path.join(sd, f'mc_{name}.in'), 'w').write('\n'.join(lines) + '\n')
-    env = dict(os.environ, PZ_SIM='piezo')
-    rc = subprocess.run(['bash', os.path.join(ROOT, 'dakota', 'run_study.sh'), f'mc_{name}', 'local'],
-                        env=env, cwd=ROOT).returncode
-    run = os.path.join(sd, 'run_local', 'evals.jsonl')
-    samples = []
-    for l in open(run):
-        e = json.loads(l)
-        r = e.get('result')
-        m = r['corners'][0]['metrics'] if r else {'ok': False}
-        m = {k: v for k, v in m.items() if k != 'swing_sweep'}
-        m['_design'] = e['design']
-        samples.append(m)
-    return rc, samples
-
-
 def clip_onset(design):
     import sim
     d = sim.design_from(design)
@@ -140,7 +83,8 @@ def main():
         summary['corners'] = judge(list(res.values()))
         summary['corner_fails'] = {k: m.get('fails') for k, m in res.items() if m.get('fails') or not m.get('ok')}
     if '--skip-mc' not in a:
-        rc, samples = mc_study(name, design, n, seed)
+        import mc
+        samples = mc.samples(name, mc.run(name, design, n, seed))
         summary['mc'] = judge(samples)
         summary['mc_n'] = len(samples)
         summary['mc_seed'] = seed

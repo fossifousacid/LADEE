@@ -61,6 +61,19 @@
           "$prefix/bin/dakota" -v | head -1
         '';
       };
+      # Dakota's own Python (3.10, numpy 1, with dakota.environment) runs the
+      # studies (dakota/study.py, mc.py, moga.py); the simulations run in
+      # worker processes under the shell's python3 ($PZ_SIM_PYTHON). This
+      # launcher keeps the shell's PYTHONPATH (numpy 2) away from Dakota's
+      # Python:  pz-dakota-python dakota/mc.py A '{...}'
+      pzDakotaPython = pkgs.writeShellScriptBin "pz-dakota-python" ''
+        prefix=''${DAKOTA_ENV:-$HOME/dakota-env}
+        if [ ! -x "$prefix/bin/python3" ]; then
+          echo "no Dakota at $prefix: run  nix run ./nix#dakota-env" >&2; exit 1
+        fi
+        export DAKOTA_ENV="$prefix"
+        exec env -u PYTHONPATH -u PYTHONHOME "$prefix/bin/python3" "$@"
+      '';
       # The simulation worker as an OCI image for Fly Machines (or any
       # container host), built with nixpkgs' own dockerTools: the same
       # ngspice (from the signed cache) and the same Python and numpy as
@@ -69,7 +82,7 @@
       # (spot/fly/broker.py); started with pz-worker as its command, a
       # worker Machine (spot/fly/worker_entry.sh after a model check).
       # Dakota is not in it: Dakota stays on the head node and only sends
-      # evaluations to the broker (run_study.sh mode fly).
+      # evaluations to the broker (dakota/study.py, mode fly).
       # The SPICE models are not in it either: they carry their owners'
       # copyright and are kept out of git (models/vendor/README.md), so a
       # Machine gets them as files at /pz/models when it is created
@@ -162,9 +175,14 @@
           pkgs.gnused
           pkgs.gawk
           pkgs.bc
+          pzDakotaPython
         ];
         shellHook = ''
-          export DAKOTA=''${DAKOTA:-''${DAKOTA_ENV:-$HOME/dakota-env}/bin/dakota}
+          export DAKOTA_ENV=''${DAKOTA_ENV:-$HOME/dakota-env}
+          export DAKOTA=''${DAKOTA:-$DAKOTA_ENV/bin/dakota}
+          # the simulator's interpreter and packages, for the worker processes
+          export PZ_SIM_PYTHON=$(command -v python3)
+          export PZ_SIM_PYTHONPATH="$PYTHONPATH"
         '';
       };
     };

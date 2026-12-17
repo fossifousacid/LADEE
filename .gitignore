@@ -15,8 +15,10 @@ experiments/*/v*/circuit/jfe2325_param.lib
 .env.*
 *.token
 .pz_token
-# Run debris (results that matter are the .in, .dat, evals.jsonl, preflight.txt,
-# coverage.txt and run_manifest.json in each run folder)
+# Run debris (study results live in results/studies.sqlite; its write-ahead
+# files are temporary)
+*.sqlite-wal
+*.sqlite-shm
 __pycache__/
 *.pyc
 *.rst

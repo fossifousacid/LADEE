@@ -2,8 +2,10 @@
 """The gate between SPEC.md and a Dakota run.
 
     python3 specs/preflight.py separate            # run the good/bad tests (slow, ~2 min on 4 cores)
-    python3 specs/preflight.py check <study.in> --sim piezo
-    python3 specs/preflight.py report <study.in> <run dir>
+    python3 specs/preflight.py check <study.in> --sim piezo [--corners corners_opt.json]
+    python3 specs/preflight.py report <study name>   # from the store
+
+dakota/study.py calls check() before every run and report_text() after it.
 
 REQS below maps every line of SPEC.md's requirement table to the metric
 sims/sim.py returns, the worst case taken over corners, and the limit.
@@ -19,11 +21,12 @@ probe on a known loop, the behavioural op amp against the vendor model).
 separation.json is current for this simulator code and every hard check
 separated and every self-test passed; and the study measures every hard
 requirement with the right limit (optimization: as a constraint, worst case
-over the corners file; sampling: as a response, judged afterwards by
+over the corners it is given; sampling: as a response, judged afterwards by
 `report`) and every SPEC objective.
 
-`report` reads the run's evals.jsonl and says, per requirement, how many
-evaluations measured it, passed, failed, or never got to it.
+`report` reads a study's evaluations from the store (dakota/store.py) and
+says, per requirement, how many evaluations measured it, passed, failed, or
+never got to it.
 """
 import concurrent.futures as cf, hashlib, json, math, os, re, sys
 
@@ -136,8 +139,8 @@ def separate():
 
 
 # ---------------------------------------------------------------- study file
-def parse_study(path):
-    text = open(path).read()
+def parse_study(text):
+    """The parts of a Dakota input text the checks need."""
     text_nc = re.sub(r'#.*', '', text)
 
     def strings(key):
@@ -158,8 +161,6 @@ def parse_study(path):
     st['n_con'] = int(m.group(1)) if m else 0
     st['lower'] = numbers(r'nonlinear_inequality_constraints\s*=?\s*\d+[\s\S]*?lower_bounds')
     st['upper'] = numbers(r'nonlinear_inequality_constraints\s*=?\s*\d+[\s\S]*?upper_bounds')
-    m = re.search(r'--corners\s+(\S+?\.json)', text_nc)
-    st['corners'] = m.group(1) if m else None
     return st
 
 
@@ -176,7 +177,10 @@ def split_desc(desc):
     return base, side, neg
 
 
-def check(study, simname):
+def check(text, simname, corners=None, name='study'):
+    """Print the checks and return 0 if the study may run, 1 if not.
+    text is the Dakota input; corners the list of corners an optimization
+    runs every design at."""
     errs, notes = [], []
     sys.path.insert(0, ROOT)
     from spot import jobs
@@ -191,7 +195,7 @@ def check(study, simname):
             errs.append('specs/separation.json is stale (simulator code changed): rerun `separate`')
         if not sep.get('ok'):
             errs.append('separation.json: a check did not separate good from bad, or a self-test failed')
-    st = parse_study(study)
+    st = parse_study(text)
     desc = st['descriptors']
     if not desc:
         errs.append('no response descriptors found in the study')
@@ -220,14 +224,10 @@ def check(study, simname):
             elif kind == 'objective':
                 if not any(split_desc(o)[0] == metric and split_desc(o)[1] == worst for o in objs):
                     errs.append(f'{rid}: objective {metric} (worst {worst}) is not an objective function')
-        if not st['corners']:
-            errs.append('optimization study runs no corners file (driver --corners)')
+        if not corners:
+            errs.append('optimization study runs at no corners')
         else:
-            cp = os.path.join(ROOT, 'dakota', os.path.basename(st['corners']))
-            if not os.path.exists(cp):
-                errs.append(f'corners file {cp} missing')
-            else:
-                notes.append(f"corners: {os.path.basename(cp)} ({len(json.load(open(cp))['corners'])})")
+            notes.append(f'corners: {len(corners)}')
         if not re.search(r'\bseed\s*=?\s*\d+', st['text']):
             errs.append('no seed in the study')
     elif st['kind'] == 'sampling':
@@ -238,7 +238,7 @@ def check(study, simname):
             errs.append('no seed in the study')
     else:
         errs.append('study is neither an optimization nor a sampling study')
-    print(f'preflight check of {os.path.basename(study)} (sim {simname}, kind {st["kind"]})')
+    print(f'preflight check of {name} (sim {simname}, kind {st["kind"]})')
     for rid, text, kind, *_ in REQS:
         print(f'  {kind:9s} {rid:13s} {text}')
     for n in notes:
@@ -253,9 +253,9 @@ def check(study, simname):
 
 
 # ---------------------------------------------------------------- report
-def report(study, rundir):
-    path = os.path.join(rundir, 'evals.jsonl')
-    evals = [json.loads(l) for l in open(path) if l.strip()]
+def report_text(name, evals):
+    """Coverage per requirement over a study's evaluations (as store.evals
+    returns them): how many measured it, passed, failed, or never got to it."""
     counts = {r[0]: {'measured': 0, 'pass': 0, 'fail': 0, 'not_run': 0} for r in REQS if r[3]}
     n_failed_eval = 0
     for e in evals:
@@ -278,13 +278,12 @@ def report(study, rundir):
                 continue
             w = max(vals) if worst == 'max' else min(vals)
             counts[rid]['pass' if passes(w, worst, limit) else 'fail'] += 1
-    print(f'coverage of {os.path.basename(study)}: {len(evals)} evaluations, '
-          f'{n_failed_eval} with no result')
-    print(f'  {"requirement":13s} {"measured":>8s} {"pass":>6s} {"fail":>6s} {"not run":>8s}')
+    lines = [f'coverage of {name}: {len(evals)} evaluations, {n_failed_eval} with no result',
+             f'  {"requirement":13s} {"measured":>8s} {"pass":>6s} {"fail":>6s} {"not run":>8s}']
     for rid, c in counts.items():
-        print(f'  {rid:13s} {c["measured"]:8d} {c["pass"]:6d} {c["fail"]:6d} {c["not_run"]:8d}')
-    print('  clip_onset    produced by scripts/verify.py for the recommended designs')
-    return 0
+        lines.append(f'  {rid:13s} {c["measured"]:8d} {c["pass"]:6d} {c["fail"]:6d} {c["not_run"]:8d}')
+    lines.append('  clip_onset    produced by scripts/verify.py for the recommended designs')
+    return '\n'.join(lines)
 
 
 if __name__ == '__main__':
@@ -293,8 +292,14 @@ if __name__ == '__main__':
         sys.exit(separate())
     if a and a[0] == 'check':
         simname = a[a.index('--sim') + 1] if '--sim' in a else os.environ.get('PZ_SIM', '')
-        sys.exit(check(a[1], simname))
+        corners = None
+        if '--corners' in a:
+            corners = json.load(open(a[a.index('--corners') + 1]))['corners']
+        sys.exit(check(open(a[1]).read(), simname, corners, os.path.basename(a[1])))
     if a and a[0] == 'report':
-        sys.exit(report(a[1], a[2]))
+        sys.path.insert(0, os.path.join(ROOT, 'dakota'))
+        import store
+        print(report_text(a[1], store.evals(a[1])))
+        sys.exit(0)
     print(__doc__)
     sys.exit(2)

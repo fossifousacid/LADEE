@@ -219,6 +219,13 @@ def run(name, dakota_input, sim, fail_values, corners=None, fixed=None, ratios=N
     return run_id
 
 
+def environment_block():
+    """The environment block: Dakota's console output goes to dakota.out and
+    dakota.err, which are kept with the run in the store. (No tabular file:
+    every evaluation is in the store.)"""
+    return ['environment', "  output_file = 'dakota.out'", "  error_file = 'dakota.err'"]
+
+
 def interface_block(batch_size):
     """The interface block every study uses: Dakota calls evaluate() above."""
     return ['interface',
