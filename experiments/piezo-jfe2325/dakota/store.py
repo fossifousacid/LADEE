@@ -19,7 +19,7 @@ here. That takes the place of Dakota's restart file.
 
     python3 dakota/store.py list [--db PATH]
     python3 dakota/store.py evals <study> [--db PATH]     # one JSON line per evaluation
-    python3 dakota/store.py import <study> <evals.jsonl> [--input study.in] [--db PATH]
+    python3 dakota/store.py import <study> <old run folder> [--db PATH]
 """
 import hashlib, json, os, sqlite3, sys, time
 
@@ -132,23 +132,40 @@ def last_run(study, db=None):
     return dict(row) if row else None
 
 
-def import_jsonl(study, path, dakota_input=None, db=None):
-    """Bring an old run folder's evals.jsonl (dakota/driver.py's log) into
-    the store, as one finished run of `study`."""
+def import_run(study, folder, db=None):
+    """Bring an old run folder (dakota/run_study.sh and driver.py's output)
+    into the store as one run of `study`: its evals.jsonl, its .in file, its
+    run_manifest.json, and every other text file in it (Dakota's .out, .err
+    and tables, preflight.txt, coverage.txt...) kept with the run's log."""
+    names = sorted(os.listdir(folder))
+    ins = [n for n in names if n.endswith('.in')]
+    text = open(os.path.join(folder, ins[0])).read() if ins else None
+    mpath = os.path.join(folder, 'run_manifest.json')
+    manifest = json.load(open(mpath)) if os.path.exists(mpath) else {}
+    manifest['imported_from'] = os.path.relpath(os.path.abspath(folder), ROOT)
     con = connect(db)
-    run_id = start_run(con, study, dakota_input, {'imported_from': path})
+    run_id = start_run(con, study, text, manifest)
     n = 0
-    for line in open(path):
+    for line in open(os.path.join(folder, 'evals.jsonl')):
         if not line.strip():
             continue
         e = json.loads(line)
-        job = {'sim': 'piezo', 'design': e['design']}
         corners = [c['name'] for c in (e.get('result') or {}).get('corners', [])]
-        key = job_key(job['sim'], e['design'], corners)   # not a live key: imported runs are not reused
+        key = job_key('piezo', e['design'], corners)   # not a live key: imported runs are not reused
         add_eval(con, run_id, study, int(str(e.get('eval') or 0).split(':')[0]), 'imported:' + key,
                  e['design'], e.get('result'), None, e.get('result') is None)
         n += 1
-    finish_run(con, run_id, 0, None, None)
+    log, coverage = [], None
+    for name in names:
+        p = os.path.join(folder, name)
+        if name in ('evals.jsonl', 'run_manifest.json') or name in ins or not os.path.isfile(p):
+            continue
+        body = open(p, errors='replace').read()
+        if name == 'coverage.txt':
+            coverage = body
+        log.append(f'==> {name} <==\n{body}')
+    exit_code = manifest.get('exit_code', 0)
+    finish_run(con, run_id, exit_code, '\n'.join(log), coverage)
     con.close()
     return run_id, n
 
@@ -168,10 +185,7 @@ def main():
         for e in evals(a[1], db):
             print(json.dumps(e))
     elif a[0] == 'import':
-        inp = None
-        if '--input' in a:
-            i = a.index('--input'); inp = open(a[i + 1]).read(); del a[i:i + 2]
-        run_id, n = import_jsonl(a[1], a[2], inp, db)
+        run_id, n = import_run(a[1], a[2], db)
         print(f'imported {n} evaluations of {a[1]} as run {run_id}')
     else:
         print(__doc__)

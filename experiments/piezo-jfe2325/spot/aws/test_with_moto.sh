@@ -32,28 +32,38 @@ PY
 for w in 1 2 3; do
   PZ_NOTICE_FILE=$T/NOTICE$w "$PY" "$ROOT/spot/aws/worker_sqs.py" > w$w.log 2>&1 & pids+=($!)
 done
-for i in $(seq 12); do
-  printf '%s\n' "                                          3 variables" \
-    "  $(echo "1.5 + 0.25*$i" | bc) a_k" "  3.3 b" "  2.2 c" \
-    "                                          2 functions" \
-    "  1 ASV_1:y_max" "  1 ASV_2:z_min" \
-    "  0 derivative_variables" "  0 analysis_components" "  1:$i eval_id" > p$i.in
-  PZ_DISPATCH=sqs "$PY" "$ROOT/dakota/driver.py" --corners corners.json p$i.in r$i.out &
-done
+# 12 jobs through dakota/dispatch.py's run_batch, the way dakota/study.py
+# sends a batch of evaluations, in the background so workers can be killed
+"$PY" - "$ROOT" > batch.log 2>&1 <<'PY' &
+import json, sys
+sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[1] + '/dakota')
+import dispatch
+from spot.aws.queue_sqs import SqsQueue
+cs = json.load(open('corners.json'))['corners']
+jobs = [{'id': f'ev{i}', 'sim': 'selftest', 'design': {'a': 1500 + 250 * i, 'b': 3.3, 'c': 2.2}, 'corners': cs}
+        for i in range(1, 13)]
+json.dump(jobs, open('jobs.json', 'w'))
+json.dump(dispatch.run_batch(SqsQueue(), jobs), open('sqs.json', 'w'))
+PY
+BATCH=$!
 sleep 1.5; kill -9 ${pids[0]}; echo "killed worker 1 without warning"
 touch NOTICE2; echo "sent an interruption notice to worker 2"
 PZ_NOTICE_FILE=$T/NOTICE4 "$PY" "$ROOT/spot/aws/worker_sqs.py" > w4.log 2>&1 & pids+=($!)
 echo "started a replacement worker"
-for i in $(seq 12); do while [ ! -s r$i.out ]; do sleep 0.5; done; done
+wait $BATCH
 echo "SQS runs by number of earlier attempts:"
-"$PY" -c "
-import json,collections
-rs=[json.loads(l) for l in open('evals.jsonl')]
-print(dict(collections.Counter(r['result']['attempts'] for r in rs)))"
-mv evals.jsonl evals_sqs.jsonl
-fail=0
-for i in $(seq 12); do
-  PZ_DISPATCH=local "$PY" "$ROOT/dakota/driver.py" --corners corners.json p$i.in l$i.out
-  cmp -s r$i.out l$i.out || { echo "MISMATCH eval $i"; fail=1; }
-done
-[ $fail = 0 ] && echo "PASS: all 12 SQS evaluations match a direct local run" || exit 1
+"$PY" - "$ROOT" <<'PY'
+import collections, json, sys
+sys.path.insert(0, sys.argv[1])
+from spot import jobs as J
+sqs = json.load(open('sqs.json'))
+print(dict(collections.Counter(r['attempts'] for r in sqs.values() if r)))
+fail = 0
+for job in json.load(open('jobs.json')):
+    r = sqs.get(job['id'])
+    local = J.execute(dict(job))
+    if not r or [c['metrics'] for c in r['corners']] != [c['metrics'] for c in local['corners']]:
+        print('MISMATCH', job['id']); fail = 1
+print('PASS: all 12 SQS evaluations match a direct local run' if not fail else 'FAIL')
+sys.exit(fail)
+PY

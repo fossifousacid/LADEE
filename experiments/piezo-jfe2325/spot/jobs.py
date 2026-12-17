@@ -16,8 +16,8 @@ import json, os, socket, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Which simulator a job asks for (job["sim"], set from $PZ_SIM by
-# dakota/driver.py). Register each one here:
+# Which simulator a job asks for (job["sim"], set by dakota/study.py's
+# callers: mc.py and moga.py ask for 'piezo'). Register each one here:
 #     SIMS = {'perf': my_sim.run, ...}
 # A simulator is called as run(params, temp_c=...) and returns a dict of
 # metrics, with 'ok': True when it finished. If it stops a sample at the

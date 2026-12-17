@@ -11,20 +11,21 @@ passes on `stack.yaml`.
 ```
  head node (on-demand, or your laptop)          EC2 Spot Auto Scaling group
  ┌────────────────────────────────┐            ┌──────────────────────────┐
- │ dakota  ──fork──▶ driver.py ×N │──send────▶ │ SQS job queue            │
- │   (asynchronous,               │            │   visibility 30 s        │
- │    evaluation_concurrency N)   │            │   ↳ dead-letter queue    │
+ │ dakota ─batch─▶ study.py       │──send────▶ │ SQS job queue            │
+ │   (Dakota's Python API,        │            │   visibility 30 s        │
+ │    one batch of N evaluations) │            │   ↳ dead-letter queue    │
  │                                │            │     after 5 receives     │
- │ driver.py waits for            │◀──poll──── │ S3 pz/results/<id>.json  │
+ │ dispatch.py waits for          │◀──poll──── │ S3 pz/results/<id>.json  │
  │ s3://bucket/pz/results/<id>    │            │                          │
  └────────────────────────────────┘            │ instance: 1 worker/vCPU  │
                                                │  worker_sqs.py → ngspice │
                                                └──────────────────────────┘
 ```
 
-Dakota doesn't know about spot. It forks `driver.py` once per evaluation; the
-driver turns the evaluation into a job, puts it on SQS and blocks until the
-result object appears in S3. Each instance runs one worker per vCPU, so one
+Dakota doesn't know about spot. It runs inside `dakota/study.py` through its
+Python API and hands over a batch of evaluations at a time; each becomes a
+job, all of them go on SQS (`dakota/dispatch.py`), and the batch returns when
+every result object has appeared in S3. Each instance runs one worker per vCPU, so one
 ngspice process per core.
 
 ## What happens when spot takes an instance back
@@ -34,9 +35,9 @@ ngspice process per core.
 | Worker | Polls instance metadata (`spot/instance-action`) every 5 s. On the 2-minute notice it stops taking jobs and finishes the one in hand. |
 | SQS | A worker holds a job by extending its visibility timeout every few seconds. If the instance dies without warning, the heartbeat stops, the job reappears after ≤30 s and another worker takes it. |
 | Dead-letter queue | A job received 5 times (it keeps killing workers, or the model never converges) goes to the DLQ instead of looping forever. |
-| driver.py | Gives up after `PZ_JOB_TIMEOUT_S` (default 600 s) and writes `FAIL`. |
-| Dakota | `failure_capture` turns `FAIL` into a retry or a penalty value, so one bad point doesn't stop the study. |
-| Restart file | If the head node itself dies, rerun with `-read_restart dakota.rst`; finished evaluations aren't repeated. |
+| dispatch.py | Gives up on a job after `PZ_JOB_TIMEOUT_S` (default 600 s) with no result, and marks it failed. |
+| study.py | Gives Dakota the study's penalty values for a failed evaluation, so one bad point doesn't stop the study. |
+| Study store | If the head node itself dies, run the study again: every evaluation already in `results/studies.sqlite` is taken from there, not simulated again. |
 | ASG | `CapacityRebalance` and the `price-capacity-optimized` strategy over 8 instance types replace lost capacity from the pools least likely to be reclaimed. |
 
 Results are written to S3 before the message is deleted, so a job that runs
@@ -55,7 +56,7 @@ spot/aws/fleet.sh deploy subnet-aaa,subnet-bbb   # stack with 0 instances, costs
 spot/aws/fleet.sh push                           # upload circuit/models/sim/spot code
 eval "$(spot/aws/fleet.sh env)"                  # PZ_DISPATCH, PZ_SQS_URL, PZ_S3_BUCKET
 spot/aws/fleet.sh up 10                          # 10 spot instances start paying now
-dakota/run_study.sh mc_process aws               # Dakota on this machine, sims on spot
+pz-dakota-python dakota/moga.py topo=7 mode=aws  # Dakota on this machine, sims on spot
 spot/aws/fleet.sh status                         # queue depth, dead letters, instances
 spot/aws/fleet.sh down                           # back to 0 instances
 spot/aws/fleet.sh delete                         # remove everything

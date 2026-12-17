@@ -1,8 +1,11 @@
 # Stopped search runs (kept for the record)
 
-The search in run_local is the one the results come from. Four earlier starts
-were stopped after a few minutes each and are kept here unchanged, because
-LESSONS.md asks for every run to be on record. None of their designs is used.
+The search stored as study `moga_opt` is the one the results come from. Four
+earlier starts were stopped after a few minutes each and are kept unchanged,
+because LESSONS.md asks for every run to be on record: they are studies
+`moga_opt_aborted_1` to `_4` in results/studies.sqlite (imported from the old
+dakota/moga_opt/run_aborted_N folders, with their Dakota input, manifest and
+output). None of their designs is used.
 
 - run_aborted_1: 10 designs. RF and RX were free variables, so almost every
   random design missed the 19 to 21 dB gain window. Fixed by searching RF/RS

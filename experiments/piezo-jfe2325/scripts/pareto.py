@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Feasible set and Pareto frontier of an optimization run, with a plot.
+"""Feasible set and Pareto frontier of an optimization study, with a plot.
 
-    python3 scripts/pareto.py dakota/moga_opt/run_local [--out results/pareto]
+    python3 scripts/pareto.py moga_opt [--db results/studies.sqlite] [--out results/pareto] [mark=<label>:<eval>]
 
-Reads Dakota's tabular file (every evaluation, variables and responses) and
-the study's bounds. A design is feasible when every constraint is inside its
-bound (the constraints are worst cases over the optimizer's corners). The
-frontier is the feasible designs that no other feasible design beats or
-ties on all four objectives: noise, power and hum lower, swing higher.
-No design is picked: the frontier is the deliverable (LESSONS.md).
+Reads the study's evaluations from the study store (dakota/store.py), every
+run of it, and the constraint bounds from its Dakota input. A design is
+feasible when it ran and every constraint is inside its bound (the
+constraints are worst cases over the optimizer's corners). The frontier is
+the feasible designs that no other feasible design beats or ties on all four
+objectives: noise, power and hum lower, swing higher. No design is picked:
+the frontier is the deliverable (LESSONS.md).
 
 Writes <out>.json (all feasible designs, frontier flagged, part values) and
 <out>.png (pairwise views of the four objectives, frontier in blue).
@@ -17,64 +18,41 @@ import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'dakota'))
-import make_studies as ms  # noqa: E402
+import moga  # noqa: E402
+import store  # noqa: E402
+import study  # noqa: E402
 
 OBJ_SENSE = {'noise_uv_max': 1, 'power_mw_max': 1, 'neg_swing_v_max': 1, 'hum_in_v_max': 1}  # all minimized
+NAMES = list(OBJ_SENSE) + [c for c, _, _ in moga.CON]
 
 
-def read_bounds(infile):
-    s = open(infile).read()
-    lo = [float(x) for x in re.search(r'lower_bounds = ([^\n]+)', s).group(1).split()]
-    hi = [float(x) for x in re.search(r'upper_bounds = ([^\n]+)', s).group(1).split()]
-    names = [c for c, _, _ in ms.CON]
-    return {n: (a, b) for n, a, b in zip(names, lo, hi)}
+def read_bounds(text):
+    """{constraint descriptor: (lower, upper)} from a MOGA's Dakota input."""
+    lo = [float(x) for x in re.search(r'lower_bounds = ([^\n]+)', text).group(1).split()]
+    hi = [float(x) for x in re.search(r'upper_bounds = ([^\n]+)', text).group(1).split()]
+    return {n: (a, b) for n, a, b in zip([c for c, _, _ in moga.CON], lo, hi)}
 
 
-def parts(row):
-    if 'design' in row:                  # read from evals.jsonl: part values already
-        return dict(row['design'])
-    d = {n: row[n] for n, _, _ in ms.VARS}
-    for name, (base, vals, _doc) in ms.RATIOS.items():
-        r = d.pop(name + '_ratio')
-        d[name] = min(vals, key=lambda x: abs(x - r * d[base]))
-    return d
-
-
-def load(run):
+def load(name, db=None):
+    """(bounds, rows) of a study: per evaluation that ran, its objectives and
+    constraints (worst cases over corners, as study.aggregate gives them),
+    its part values under 'design' and its number under 'eval_id'."""
+    run = store.last_run(name, db)
+    if run is None:
+        raise SystemExit(f'no study {name!r} in the store')
     rows = []
-    with open(os.path.join(run, 'moga_opt.dat')) as f:
-        head = f.readline().lstrip('%').split()
-        for line in f:
-            t = line.split()
-            r = {}
-            for k, v in zip(head, t):
-                try:
-                    r[k] = float(v)
-                except ValueError:
-                    r[k] = v
-            rows.append(r)
-    return rows
-
-
-def load_jsonl(run):
-    """Rows from the driver's own record, scored with the driver's own
-    aggregate(): for a run stopped before Dakota wrote its table."""
-    import driver
-    names = list(OBJ_SENSE) + [c for c, _, _ in ms.CON]
-    rows = []
-    for l in open(os.path.join(run, 'evals.jsonl')):
-        e = json.loads(l)
+    for e in store.evals(name, db):
         try:
-            vals = driver.aggregate(e['result'], names) if e.get('result') else None
+            vals = study.aggregate(e['result'], NAMES) if e.get('result') else None
         except KeyError:
             vals = None
         if vals is None:
             continue                     # a failed evaluation is not feasible
-        r = dict(zip(names, vals))
-        r['eval_id'] = float(e['eval'])
+        r = dict(zip(NAMES, vals))
+        r['eval_id'] = e['eval']
         r['design'] = e['design']
         rows.append(r)
-    return rows
+    return read_bounds(run['dakota_input']), rows
 
 
 def frontier(feas):
@@ -93,18 +71,16 @@ def frontier(feas):
 
 
 def main():
-    run = sys.argv[1]
-    out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else os.path.join(ROOT, 'results', 'pareto')
-    bounds = read_bounds(os.path.join(run, 'moga_opt.in'))
-    rows = load(run)
-    source = 'moga_opt.dat'
-    if not rows:
-        rows, source = load_jsonl(run), 'evals.jsonl'
+    a = [x for x in sys.argv[1:] if not x.startswith('mark=')]
+    db = a[a.index('--db') + 1] if '--db' in a else None
+    out = a[a.index('--out') + 1] if '--out' in a else os.path.join(ROOT, 'results', 'pareto')
+    name = a[0]
+    bounds, rows = load(name, db)
     feas = []
     seen = set()
     for r in rows:
         if all(lo <= r[n] <= hi for n, (lo, hi) in bounds.items()):
-            key = tuple(sorted(parts(r).items()))
+            key = tuple(sorted(r['design'].items()))
             if key in seen:      # the GA can evaluate a design twice; keep one
                 continue
             seen.add(key)
@@ -112,17 +88,17 @@ def main():
     flags = frontier(feas)
     recs = []
     for r, f in zip(feas, flags):
-        recs.append({'eval_id': int(r['eval_id']), 'pareto': f, 'design': parts(r),
+        recs.append({'eval_id': int(r['eval_id']), 'pareto': f, 'design': r['design'],
                      'noise_uv': r['noise_uv_max'], 'power_mw': r['power_mw_max'],
                      'swing_v': -r['neg_swing_v_max'], 'hum_in_v': r['hum_in_v_max'],
                      'constraints': {n: r[n] for n in bounds}})
     recs.sort(key=lambda x: (not x['pareto'], x['noise_uv']))
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    json.dump({'run': os.path.relpath(run, ROOT), 'source': source, 'evaluations': len(rows), 'feasible': len(feas),
+    json.dump({'study': name, 'source': store.DEFAULT_DB if db is None else db, 'evaluations_ran': len(rows), 'feasible': len(feas),
                'pareto': sum(flags), 'note': 'objectives and constraints are worst cases over corners_opt.json',
                'designs': recs}, open(out + '.json', 'w'), indent=1)
-    print(f'{len(rows)} evaluations, {len(feas)} feasible, {sum(flags)} on the frontier -> {out}.json')
-    plot(recs, out + '.png', marks=[a for a in sys.argv[2:] if a.startswith('mark=')])
+    print(f'{len(rows)} evaluations ran, {len(feas)} feasible, {sum(flags)} on the frontier -> {out}.json')
+    plot(recs, out + '.png', marks=[x for x in sys.argv[1:] if x.startswith('mark=')])
 
 
 def plot(recs, path, marks=()):

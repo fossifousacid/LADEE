@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """One Pareto frontier over several topology searches.
 
-    python3 scripts/pareto_all.py <run dir> [<run dir> ...] [--out results/pareto_all]
+    python3 scripts/pareto_all.py moga_t1 moga_t2 ... [--db results/studies.sqlite] [--out results/pareto_all]
 
-Each run dir is a dakota/moga_t<N>/run_local (or a copy of one) holding the
-study's .in file and the driver's evals.jsonl. A design is feasible when it
+Each study is read from the study store (dakota/store.py). A design is feasible when it
 ran at every corner and every constraint of its own study is inside its
 bound (the constraints are worst cases over the optimizer's corners). The
 frontier is taken over all topologies together: the feasible designs that no
@@ -16,25 +15,17 @@ is on its own topology's frontier, and which optional branches it kept
 Writes <out>.json and <out>.png (the four objectives pairwise, coloured by
 topology, frontier designs large and outlined).
 """
-import glob, json, os, re, sys
+import json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 sys.path.insert(0, os.path.join(ROOT, 'sims'))
-import pareto  # noqa: E402  (dakota/ on the path, load_jsonl, frontier)
+import pareto  # noqa: E402  (dakota/ on the path, load, frontier)
 import circuit  # noqa: E402
 
 
-def study_in(run):
-    ins = [f for f in glob.glob(os.path.join(run, '*.in'))]
-    if len(ins) != 1:
-        raise SystemExit(f'{run}: expected one .in file, found {ins}')
-    return ins[0]
-
-
-def load_run(run):
-    bounds = pareto.read_bounds(study_in(run))
-    rows = pareto.load_jsonl(run)
+def load_study(name, db=None):
+    bounds, rows = pareto.load(name, db)
     feas, seen = [], set()
     for r in rows:
         if all(lo <= r[n] <= hi for n, (lo, hi) in bounds.items()):
@@ -43,8 +34,8 @@ def load_run(run):
                 continue
             seen.add(key)
             feas.append(r)
-    n_eval = sum(1 for _ in open(os.path.join(run, 'evals.jsonl')))
-    return bounds, feas, n_eval
+    import store
+    return bounds, feas, len(store.evals(name, db))
 
 
 def main():
@@ -52,12 +43,15 @@ def main():
     out = os.path.join(ROOT, 'results', 'pareto_all')
     if '--out' in a:
         i = a.index('--out'); out = a[i + 1]; del a[i:i + 2]
+    db = None
+    if '--db' in a:
+        i = a.index('--db'); db = a[i + 1]; del a[i:i + 2]
     runs, recs = [], []
-    for run in a:
-        bounds, feas, n_eval = load_run(run)
+    for name in a:
+        bounds, feas, n_eval = load_study(name, db)
         flags = pareto.frontier(feas)
         topos = sorted({circuit.topo_of(r['design']) for r in feas})
-        runs.append({'run': os.path.relpath(os.path.abspath(run), ROOT), 'evaluations': n_eval,
+        runs.append({'run': name, 'evaluations': n_eval,
                      'feasible': len(feas), 'own_frontier': sum(flags), 'topologies': topos})
         for r, f in zip(feas, flags):
             t = circuit.topo_of(r['design'])

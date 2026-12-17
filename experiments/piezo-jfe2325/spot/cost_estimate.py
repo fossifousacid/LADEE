@@ -2,7 +2,7 @@
 """What would a study cost on EC2 Spot, and how long would it take?
 
     python3 spot/cost_estimate.py --sims 1e6 --sim-seconds 0.08
-    python3 spot/cost_estimate.py --evals-jsonl dakota/<study>/run_local/evals.jsonl --sims 1e6
+    python3 spot/cost_estimate.py --study moga_t1 --sims 1e6      # seconds per run from the study store
 
 Model (simple on purpose, every input is a flag):
   core-hours = sims * seconds-per-sim / 3600 * (1 + rerun share)
@@ -18,7 +18,7 @@ The head node (Dakota + the queue) is a small on-demand instance or
 your own machine; SQS and S3 request costs at these volumes are cents
 and are listed separately.
 """
-import argparse, json, math
+import argparse, math, os, sys
 
 PRICES = {  # name: (vCPU, spot $/h, on-demand $/h)
     'c7a.16xlarge': (64, 1.021, 3.284),
@@ -34,7 +34,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--sims', type=float, required=True, help='ngspice runs in the study')
     ap.add_argument('--sim-seconds', type=float, help='CPU seconds per ngspice run')
-    ap.add_argument('--evals-jsonl', help='take seconds per run from a driver log')
+    ap.add_argument('--study', help='take seconds per run from this study in the store')
+    ap.add_argument('--db', help='the study store (default results/studies.sqlite)')
     ap.add_argument('--instance', default='c7a.2xlarge', choices=PRICES)
     ap.add_argument('--instances', type=int, default=10)
     ap.add_argument('--rerun-share', type=float, default=0.05,
@@ -46,10 +47,12 @@ def main():
     a = ap.parse_args()
 
     s = a.sim_seconds
-    if a.evals_jsonl:
+    if a.study:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'dakota'))
+        import store
         xs = []
-        for line in open(a.evals_jsonl):
-            r = json.loads(line).get('result') or {}
+        for e in store.evals(a.study, a.db):
+            r = e.get('result') or {}
             xs += [c['metrics']['sim_seconds'] for c in r.get('corners', [])
                    if 'sim_seconds' in c.get('metrics', {})]
         s = sum(xs) / len(xs)
