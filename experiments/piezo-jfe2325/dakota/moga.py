@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Write the optimization study dakota/moga_opt/moga_opt.in and its seeds.
+"""The optimization studies: a MOGA over buildable part values, run through
+Dakota's Python API (study.py) and stored in the study store.
+
+    python3 dakota/moga.py                       # moga_opt: the first study (topology 1, fixed parts)
+    python3 dakota/moga.py topo=7                # moga_t7: topology 7's superstructure
+    python3 dakota/moga.py topo=1 seeds=dakota/seeds_t1_frontier.json
+        options: pop=48 maxeval=288 seed=4249 batch=48 mode=local workers=8 name=moga_t7
+    (inside the flake's shell, run it with pz-dakota-python)
+
+Defaults are the ones the searches ran with: population 48 and 288
+evaluations per topology (seed 4242 + topology), population 40 and 320 for
+moga_opt (seed 4242).
 
 Every design variable takes buildable values only (LESSONS.md): E-series
 lists below, as Dakota discrete design sets. ASSUMPTIONS: resistors in the
@@ -54,7 +65,7 @@ VARS = [  # name, values, what it is
     ('cx', [10e-6, 22e-6, 47e-6], 'drain rail decoupling (electrolytic)'),
     ('cb', [0.0] + series(E12, 1e-12, 10e-12), 'inverter feedback capacitor (C0G), 0 = none'),
 ]
-# derived parts: name -> (base part, buildable values, what); driver.py
+# derived parts: name -> (base part, buildable values, what); study.py
 # turns <name>_ratio back into a part value
 RATIOS = {'rf': ('rs', series(E96, 300, 4700), 'feedback resistors'),
           'rx': ('ry', series(E24, 1000, 10000), 'drain rail divider, top')}
@@ -154,6 +165,7 @@ FAILV = [100.0, 1000.0, 0.0, 1.0] + [(-1e6 if lo is not None else 1e6) for _, lo
 
 
 def snap(name, v, vars_=None):
+    """The buildable value of variable `name` nearest to v."""
     vals = dict((n, x) for n, x, _ in (vars_ or VARS))[name]
     return min(vals, key=lambda x: abs(x - v))
 
@@ -166,54 +178,50 @@ def as_vars(design, ratios=None):
     return d
 
 
-def write(pop=40, maxeval=320, seed=4242, conc=4, out='moga_opt', topo=None, extra_seeds=()):
-    global VARS, SEEDS
-    keep = VARS, SEEDS
-    ratios = None
-    if topo is not None:
-        VARS, SEEDS, ratios = topo_vars(topo), topo_seeds(topo, extra_seeds), topo_ratios(topo)
-    try:
-        _write(pop, maxeval, seed, conc, out, topo, ratios)
-    finally:
-        VARS, SEEDS = keep
+def study_vars(topo=None, extra_seeds=()):
+    """(variables, seed designs, ratios) of moga_opt (topo None) or of a topology."""
+    if topo is None:
+        return VARS, SEEDS, RATIOS
+    return topo_vars(topo), topo_seeds(topo, extra_seeds), topo_ratios(topo)
 
 
-def _write(pop, maxeval, seed, conc, out, topo, ratios):
-    d = os.path.join(HERE, out)
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, 'seeds.dat'), 'w') as f:
-        for s in SEEDS:
-            sv = as_vars(s, ratios)
-            f.write(' '.join(f'{snap(n, sv[n]):.6g}' for n, _, _ in VARS) + '\n')
+def seeds_text(vars_, seeds, ratios):
+    """The starting population, one design per line, in the variables' order."""
+    lines = []
+    for s in seeds:
+        sv = as_vars(s, ratios)
+        lines.append(' '.join(f'{snap(n, sv[n], vars_):.6g}' for n, _, _ in vars_))
+    return '\n'.join(lines) + '\n'
+
+
+def dakota_input(vars_, seeds, ratios, pop, maxeval, seed, batch, topo=None):
+    """The MOGA's Dakota input."""
+    import study
     fmt = lambda xs: ' '.join(f'{x:.6g}' for x in xs)
-    lines = [
-        f'# written by dakota/make_studies.py: MOGA over buildable values, every',
-        f'# requirement a worst-case constraint over corners_opt.json',
-        'environment',
-        "  tabular_data tabular_data_file = 'moga_opt.dat'",
+    lines = ['# written by dakota/moga.py: MOGA over buildable values, every',
+             '# requirement a worst-case constraint over corners_opt.json'
+             + (f', topology {topo}' if topo else '')]
+    lines += study.environment_block()
+    lines += [
         'method',
         '  moga',
         f'    seed = {seed}',
         f'    population_size = {pop}',
         f'    max_function_evaluations = {maxeval}',
-        "    initialization_type flat_file = '../seeds.dat'",
+        "    initialization_type flat_file = 'seeds.dat'",
         '    fitness_type domination_count',
         '    replacement_type below_limit = 6 shrinkage_fraction = 0.9',
         '    convergence_type metric_tracker percent_change = 0.02 num_generations = 6',
         '    final_solutions = 40',
         'variables',
         '  discrete_design_set',
-        f'    real = {len(VARS)}',
-        f'      elements_per_variable = {" ".join(str(len(v)) for _, v, _ in VARS)}',
-        '      elements = ' + '\n        '.join(fmt(v) for _, v, _ in VARS),
-        "      descriptors = " + ' '.join(f"'{n}'" for n, _, _ in VARS),
-        '      initial_point = ' + fmt(snap(n, as_vars(SEEDS[0], ratios)[n]) for n, _, _ in VARS),
-        'interface',
-        '  fork',
-        "    analysis_driver = 'python3 ../driver.py --corners ../corners_opt.json" + (f' --topo {topo}' if topo else '') + "'",
-        "    parameters_file = 'params.in' results_file = 'results.out' file_tag",
-        f'  asynchronous evaluation_concurrency = {conc}',
-        f'  failure_capture recover = {fmt(FAILV)}',
+        f'    real = {len(vars_)}',
+        f'      elements_per_variable = {" ".join(str(len(v)) for _, v, _ in vars_)}',
+        '      elements = ' + '\n        '.join(fmt(v) for _, v, _ in vars_),
+        "      descriptors = " + ' '.join(f"'{n}'" for n, _, _ in vars_),
+        '      initial_point = ' + fmt(snap(n, as_vars(seeds[0], ratios)[n], vars_) for n, _, _ in vars_)]
+    lines += study.interface_block(batch)
+    lines += [
         'responses',
         f'  objective_functions = {len(OBJ)}',
         f'  nonlinear_inequality_constraints = {len(CON)}',
@@ -221,22 +229,39 @@ def _write(pop, maxeval, seed, conc, out, topo, ratios):
         '    upper_bounds = ' + fmt(hi if hi is not None else 1e30 for _, _, hi in CON),
         '  descriptors = ' + ' '.join(f"'{x}'" for x in OBJ + [c for c, _, _ in CON]),
         '  no_gradients',
-        '  no_hessians',
-    ]
-    open(os.path.join(d, f'{out}.in'), 'w').write('\n'.join(lines) + '\n')
+        '  no_hessians']
+    return '\n'.join(lines) + '\n'
+
+
+def corners():
+    import json
+    return json.load(open(os.path.join(HERE, 'corners_opt.json')))['corners']
+
+
+def run(topo=None, extra_seeds=(), pop=None, maxeval=None, seed=None, batch=None, name=None,
+        mode='local', workers=None, db=None):
+    """Run one MOGA and store it as `name` (moga_opt, or moga_t<topo>)."""
+    import study
+    pop = pop or (48 if topo else 40)
+    maxeval = maxeval or (288 if topo else 320)
+    seed = seed or 4242 + (topo or 0)
+    name = name or (f'moga_t{topo}' if topo else 'moga_opt')
+    vars_, seeds, ratios = study_vars(topo, extra_seeds)
+    text = dakota_input(vars_, seeds, ratios, pop, maxeval, seed, batch or pop, topo)
+    return study.run(name, text, 'piezo', fail_values=FAILV, corners=corners(),
+                     fixed={'topo': topo} if topo else None, ratios=ratios,
+                     files={'seeds.dat': seeds_text(vars_, seeds, ratios)},
+                     mode=mode, workers=workers, db=db, seed=seed)
 
 
 if __name__ == '__main__':
-    import sys
-    a = dict(x.split('=') for x in sys.argv[1:])
-    extra = []
-    if 'seeds' in a:   # a JSON file: a list of part-value designs
-        import json
-        extra = json.load(open(a['seeds']))
+    import json, sys
+    a = dict(x.split('=', 1) for x in sys.argv[1:])
     t = int(a['topo']) if 'topo' in a else None
-    write(pop=int(a.get('pop', 40)), maxeval=int(a.get('maxeval', 320)), conc=int(a.get('conc', 4)),
-          seed=int(a.get('seed', 4242)), out=a.get('out', f'moga_t{t}' if t else 'moga_opt'),
-          topo=t, extra_seeds=extra)
+    extra = json.load(open(a['seeds'])) if 'seeds' in a else ()   # part-value designs
+    num = lambda k: int(a[k]) if k in a else None
     if t:
         print(f'topology {t}: {len(topo_vars(t))} variables, '
               f'{sum(1 for n, v, _ in topo_vars(t) if v and v[0] == 0.0)} of them optional branches')
+    run(topo=t, extra_seeds=extra, pop=num('pop'), maxeval=num('maxeval'), seed=num('seed'),
+        batch=num('batch'), name=a.get('name'), mode=a.get('mode', 'local'), workers=num('workers'))

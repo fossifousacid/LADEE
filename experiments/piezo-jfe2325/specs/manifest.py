@@ -7,10 +7,10 @@ import datetime, hashlib, os, platform, re, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def sh(cmd):
+def sh(cmd, env=None):
     try:
         return subprocess.run(cmd, shell=True, capture_output=True, text=True,
-                              timeout=20, cwd=ROOT).stdout.strip()
+                              timeout=20, cwd=ROOT, env=env).stdout.strip()
     except Exception:
         return ''
 
@@ -38,7 +38,9 @@ def dakota_exe():
 def collect(name, text, sim, mode):
     """The manifest of a run of study `name` with Dakota input `text`."""
     seed = re.search(r'\bseed\s*=\s*(\d+)', text)
-    sim_py = os.environ.get('PZ_SIM_PYTHON', sys.executable)
+    sys.path.insert(0, os.path.join(ROOT, 'dakota'))
+    import dispatch
+    sim_py, sim_env = dispatch.sim_python(), dispatch.sim_env()   # the simulator's interpreter, not Dakota's
     commit = sh('git rev-parse HEAD')
     return {
         'study': name, 'study_sha256': hashlib.sha256(text.encode()).hexdigest(),
@@ -51,8 +53,8 @@ def collect(name, text, sim, mode):
         'versions': {
             'dakota': (sh(f'{dakota_exe()} -v') or '').splitlines()[0:1],
             'ngspice': [l for l in sh('ngspice -v').splitlines() if 'ngspice' in l.lower()][:1],
-            'python': sh(f'{sim_py} -c "import platform;print(platform.python_version())"'),
-            'numpy': sh(f'{sim_py} -c "import numpy;print(numpy.__version__)"'),
+            'python': sh(f'{sim_py} -c "import platform;print(platform.python_version())"', sim_env),
+            'numpy': sh(f'{sim_py} -c "import numpy;print(numpy.__version__)"', sim_env),
         },
         'host': platform.node(), 'started': now(),
     }
