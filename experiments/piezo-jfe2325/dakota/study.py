@@ -36,7 +36,7 @@ Variable suffixes: _k is x1e3, _p is x1e-12, _log is 10**value; a
 <part>_ratio variable sets <part> to the nearest buildable value to ratio x
 its base part (moga.py).
 """
-import json, math, os, shutil, sys, tempfile, time, uuid
+import copy, json, math, os, shutil, sys, tempfile, time, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -61,7 +61,9 @@ def method_of(spec):
 
 
 def build(st, spec, callback, batch_size):
-    """The spec as Dakota objects in study `st`; returns the top method."""
+    """The spec as Dakota objects in study `st`; returns the top method.
+    (Dakota gets copies: its configuration models may change what they are given.)"""
+    spec = copy.deepcopy(spec)
     v = st.variables(spec['variables'])
     r = st.responses(v, spec['responses'])
     batch = {'size': batch_size} if batch_size else {}
