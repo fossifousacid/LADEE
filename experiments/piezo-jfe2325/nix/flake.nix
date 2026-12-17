@@ -2,10 +2,10 @@
 # Every pin is here or in flake.lock beside it; nothing else names a version.
 #
 #   nix develop ./nix --accept-flake-config        the shell the sims run in
-#   nix run ./nix#dakota-env --accept-flake-config  install Dakota (see below)
+#   nix build ./nix#dakota                         Dakota, compiled from source
 #   nix build ./nix#ngspice --max-jobs 0            fails if it would compile
 #
-# Two nixpkgs pins:
+# Three nixpkgs pins:
 #   nixpkgs-ngspice (nixos-24.05 at b134951a): ngspice 42, the version of the
 #     local runs. nixpkgs builds ngspice without the KLU solver the sim asks
 #     for, and as a debug build (-g -O0), so it is rebuilt here with
@@ -13,14 +13,21 @@
 #     in the signed binary cache in ./cache, which nixConfig below adds; it is
 #     never compiled again (the --max-jobs 0 check above proves a machine
 #     downloaded it).
-#   nixpkgs (nixos-25.11 at b6018f87): Python 3.13 with numpy 2.3, scipy 1.16,
-#     matplotlib 3.10, plus git and micromamba. The sim needs numpy 2.
+#   nixpkgs (nixos-25.11 at b6018f87): the simulator's Python 3.13 with numpy
+#     2.3, scipy 1.16, matplotlib 3.10, plus git. The sim needs numpy 2.
+#   nixpkgs-dakota (nixos-26.05 at 5d67bbb7): the compiler, Boost, BLAS/LAPACK
+#     and Python (3.13, numpy 2.4, pydantic 2.12) Dakota is built with.
+#     Dakota 7's Python API (dakota.study) needs pydantic >= 2.12, which
+#     nixos-25.11 doesn't have; the simulator's pin is left alone so its
+#     numbers don't move.
 #
-# Dakota is the one part Nix can't hold: nixpkgs has no Dakota package, so
-# Dakota 6.16.0 comes from conda-forge. The flake pins it as an explicit
-# package list (dakota.explicit.txt: every package by URL and md5) and
-# installs it with micromamba from the pinned nixpkgs, outside the Nix store,
-# at $DAKOTA_ENV (default ~/dakota-env). The shell sets DAKOTA to its binary.
+# Dakota 7.0.0 (Sandia, released 2026-11-17) is built here from its source
+# release tarball (pinned by sha256), with its Python API on: dakota.study
+# (build studies as Python objects, new in 7.0), dakota.environment (run an
+# input text in this process) and the direct `python` interface Dakota
+# calls back into. Nixpkgs has no Dakota package. The studies run under
+# pz-dakota-python (Dakota's interpreter); the simulations run in worker
+# processes under the shell's python3 ($PZ_SIM_PYTHON).
 {
   description = "Pinned toolchain for the piezo-jfe2325 rebuild trial";
 
@@ -36,43 +43,62 @@
   inputs = {
     nixpkgs-ngspice.url = "github:NixOS/nixpkgs/b134951a4c9f3c995fd7be05f3243f8ecd65d798";
     nixpkgs.url = "github:NixOS/nixpkgs/b6018f87da91d19d0ab4cf979885689b469cdd41";
+    nixpkgs-dakota.url = "github:NixOS/nixpkgs/5d67bbb77f884d1241d78cc7037efa20762c5294";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-ngspice }:
+  outputs = { self, nixpkgs, nixpkgs-ngspice, nixpkgs-dakota }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; config = { }; overlays = [ ]; };
       ngspicePkgs = import nixpkgs-ngspice { inherit system; config = { }; overlays = [ ]; };
+      dk = import nixpkgs-dakota { inherit system; config = { }; overlays = [ ]; };
 
       ngspice = ngspicePkgs.ngspice.overrideAttrs (old: {
         configureFlags = (old.configureFlags or [ ]) ++ [ "--enable-klu" "--disable-debug" ];
       });
 
-      dakotaEnv = pkgs.writeShellApplication {
-        name = "dakota-env";
-        runtimeInputs = [ pkgs.micromamba pkgs.coreutils ];
-        text = ''
-          prefix=''${DAKOTA_ENV:-$HOME/dakota-env}
-          if [ -x "$prefix/bin/dakota" ]; then
-            echo "Dakota already installed at $prefix"; exit 0
-          fi
-          export MAMBA_ROOT_PREFIX=''${MAMBA_ROOT_PREFIX:-$HOME/mamba}
-          micromamba create -y -p "$prefix" --file ${./dakota.explicit.txt}
-          "$prefix/bin/dakota" -v | head -1
-        '';
+      # Dakota's own Python: what the studies (dakota/study.py, mc.py,
+      # moga.py) run under. numpy for the direct interface, pydantic for
+      # dakota.study's configuration models.
+      pyDakota = dk.python3.withPackages (ps: [ ps.numpy ps.pydantic ]);
+
+      dakota = dk.stdenv.mkDerivation {
+        pname = "dakota";
+        version = "7.0.0";
+        src = dk.fetchurl {
+          url = "https://github.com/snl-dakota/dakota/releases/download/v7.0.0/dakota-7.0.0-public-src-cli.tar.gz";
+          hash = "sha256-v14nHFejS8EgviF1EFnPKbC4or6R2wAjaZqK14J9z6E=";
+        };
+        nativeBuildInputs = [ dk.cmake dk.gfortran dk.perl pyDakota ];
+        buildInputs = [ dk.boost dk.blas dk.lapack pyDakota ];
+        cmakeFlags = [
+          "-DCMAKE_BUILD_TYPE=Release"
+          # bundled third-party packages still say cmake_minimum_required < 3.5
+          "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+          "-DPython3_EXECUTABLE=${pyDakota}/bin/python3"
+          "-DDAKOTA_PYTHON=ON"
+          "-DDAKOTA_PYTHON_DIRECT_INTERFACE=ON"
+          "-DDAKOTA_PYTHON_DIRECT_INTERFACE_NUMPY=ON"
+          "-DDAKOTA_PYTHON_WRAPPER=ON"
+          "-DDAKOTA_PYTHON_STUDY=ON"
+          "-DDAKOTA_ENABLE_TESTS=OFF"
+          "-DENABLE_DAKOTA_DOCS=OFF"
+          # not used by any study here, and the largest bundled build
+          "-DHAVE_ROL=OFF"
+        ];
+        enableParallelBuilding = true;
+        doCheck = false;
+        meta.description = "Dakota 7.0.0 from Sandia's source release, with the Python API";
       };
-      # Dakota's own Python (3.10, numpy 1, with dakota.environment) runs the
-      # studies (dakota/study.py, mc.py, moga.py); the simulations run in
-      # worker processes under the shell's python3 ($PZ_SIM_PYTHON). This
-      # launcher keeps the shell's PYTHONPATH (numpy 2) away from Dakota's
-      # Python:  pz-dakota-python dakota/mc.py A '{...}'
+
+      # Run a study script under Dakota's Python with Dakota's package on the
+      # path; the shell's PYTHONPATH (the simulator's numpy) is kept away:
+      #   pz-dakota-python dakota/mc.py A '{...}'
       pzDakotaPython = pkgs.writeShellScriptBin "pz-dakota-python" ''
-        prefix=''${DAKOTA_ENV:-$HOME/dakota-env}
-        if [ ! -x "$prefix/bin/python3" ]; then
-          echo "no Dakota at $prefix: run  nix run ./nix#dakota-env" >&2; exit 1
-        fi
-        export DAKOTA_ENV="$prefix"
-        exec env -u PYTHONPATH -u PYTHONHOME "$prefix/bin/python3" "$@"
+        export DAKOTA=${dakota}/bin/dakota
+        export PYTHONPATH=${dakota}/share/dakota/Python
+        unset PYTHONHOME
+        exec ${pyDakota}/bin/python3 "$@"
       '';
       # The simulation worker as an OCI image for Fly Machines (or any
       # container host), built with nixpkgs' own dockerTools: the same
@@ -149,15 +175,9 @@
     in
     {
       packages.${system} = {
-        inherit ngspice;
-        dakota-env = dakotaEnv;
+        inherit ngspice dakota;
         fly-image = flyImage;
         default = ngspice;
-      };
-
-      apps.${system}.dakota-env = {
-        type = "app";
-        program = "${dakotaEnv}/bin/dakota-env";
       };
 
       devShells.${system}.default = pkgs.mkShell {
@@ -176,10 +196,10 @@
           pkgs.gawk
           pkgs.bc
           pzDakotaPython
+          dakota
         ];
         shellHook = ''
-          export DAKOTA_ENV=''${DAKOTA_ENV:-$HOME/dakota-env}
-          export DAKOTA=''${DAKOTA:-$DAKOTA_ENV/bin/dakota}
+          export DAKOTA=${dakota}/bin/dakota
           # the simulator's interpreter and packages, for the worker processes
           export PZ_SIM_PYTHON=$(command -v python3)
           export PZ_SIM_PYTHONPATH="$PYTHONPATH"
