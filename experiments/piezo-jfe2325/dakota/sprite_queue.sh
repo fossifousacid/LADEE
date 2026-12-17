@@ -12,6 +12,9 @@ flock -n 9 || { echo "queue already running"; sleep infinity; }
 for s in "$@"; do
   R=$HERE/$s/run_local
   [ -f "$R/DONE" ] && continue
+  # one queue per study at a time, even when two queues list it
+  exec 8>"$HERE/$s/.study.lock"
+  flock -n 8 || { echo "$(date -u +%FT%TZ) $s is running in another queue, skipped" >> "$HERE/$s/queue.log"; continue; }
   extra=""
   if [ -s "$R/dakota.rst" ]; then
     prev=$R/prev_$(date +%s).rst; mv "$R/dakota.rst" "$prev"
