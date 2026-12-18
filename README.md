@@ -15,4 +15,11 @@ fixes its bytes.
 
 ## Setting up
 
-ngspice, Python 3 with NumPy, and Dakota (`DAKOTA=/path/to/dakota`).
+```sh
+nix develop
+```
+
+gives Dakota 7.0 (from [dakota-flake](https://github.com/fossifousacid/dakota-flake),
+a flake input; nixpkgs follows its pin so the same Dakota build is reused),
+its Python with NumPy and the `dakota` package, ngspice and MPI, and sets
+`DAKOTA`.
