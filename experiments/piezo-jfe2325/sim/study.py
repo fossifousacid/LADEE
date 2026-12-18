@@ -12,7 +12,7 @@ import argparse, json, os, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cores, measure, slots
+import cores, measure, references, slots
 
 from measure import CONSTRAINTS, OBJECTIVES
 BIG = 1e30
@@ -53,6 +53,7 @@ def manifest(a):
     here = os.path.dirname(os.path.abspath(__file__))
     git = lambda *c: subprocess.run(['git', '-C', here, *c], capture_output=True, text=True).stdout.strip()
     return {'core': a.core, 'evals': a.evals, 'pop': a.pop, 'seed': a.seed, 'workers': a.workers,
+            'seed_with': a.seed_with, 'niche': a.niche,
             'commit': git('rev-parse', 'HEAD'), 'dirty': bool(git('status', '--porcelain', '--', '..')),
             'started': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
 
@@ -65,6 +66,8 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--workers', type=int, default=os.cpu_count() - 1)
     ap.add_argument('--run', required=True, help='run folder (created)')
+    ap.add_argument('--seed-with', default='', help='reference designs to start from, e.g. t3,t5 (sim/references.py)')
+    ap.add_argument('--niche', type=float, default=0.0, help='radial niching radius, fraction of each objective range')
     a = ap.parse_args()
 
     from dakota.study import Study, StudyConfig
@@ -108,8 +111,17 @@ def main():
         'gradient_type': {'no_gradients': True}, 'hessian_type': {'no_hessians': True},
         'descriptors': OBJECTIVES + [c[0] for c in CONSTRAINTS]})
     model = st.model.simulation(var, iface, resp)
-    st.run(st.method.moga(model, config={'max_function_evaluations': a.evals, 'seed': a.seed,
-                                         'population_size': a.pop}))
+    config = {'max_function_evaluations': a.evals, 'seed': a.seed, 'population_size': a.pop}
+    if a.seed_with:     # starting designs; JEGA fills the rest of the population at random
+        with open('seeds.dat', 'w') as f:
+            for name in a.seed_with.split(','):
+                v = references.REFERENCES[a.core][name]
+                f.write(' '.join(repr(float(v[n])) for n in names[0]) + ' ' +
+                        ' '.join(str(int(v[n])) for n in names[1]) + '\n')
+        config['initialization_type'] = {'flat_file': 'seeds.dat'}
+    if a.niche:
+        config['niching_type'] = {'radial': [a.niche] * len(OBJECTIVES)}
+    st.run(st.method.moga(model, config=config))
     pool.shutdown()
 
 
