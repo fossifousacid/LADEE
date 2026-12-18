@@ -1,0 +1,33 @@
+* T2  JFET COMPOSITE INSTRUMENTATION AMP (feedback into the sources)
+* Piezo floats across the two gates. Each JFET is a common-source stage
+* whose drain drives an op amp; the op amp feeds back into that JFET's
+* source through RF, with RGAIN between the sources:
+*   gain = (1 + 2 RF / RGAIN) * difference-amp gain
+* The loop also sets the bias: it holds each drain at REF, so
+* ID = (VP - REF) / RD whatever IDSS is.
+* jfets: PZP:S1:D1 PZN:S2:D2
+* opamps: 3
+.subckt t2 PZP PZN OUT VP VN params: rb=100Meg rd=60k rr1=100k rr2=20k rf=1k rgain=222 cc=22p rdiff=2k
+RB1  PZP 0   {rb}
+RB2  PZN 0   {rb}
+XJ1  PZP S1 D1 JFE2325
+XJ2  PZN S2 D2 JFE2325
+RD1  VP  D1  {rd}
+RD2  VP  D2  {rd}
+RR1  VP  REF {rr1}           ; drain reference, filtered
+RR2  REF 0   {rr2}
+CR   REF 0   10u
+XU1  REF D1 VP VN O1 OPA1692
+XU2  REF D2 VP VN O2 OPA1692
+CC1  O1  D1  {cc}            ; loop compensation
+CC2  O2  D2  {cc}
+RF1  O1  S1  {rf}
+RF2  O2  S2  {rf}
+RG   S1  S2  {rgain}
+* difference amp, gain 1: OUT = O1 - O2
+XU3  P3 N3 VP VN OUT OPA1692
+RA   O2  N3  {rdiff}
+RBB  OUT N3  {rdiff}
+RC   O1  P3  {rdiff}
+RDD  P3  0   {rdiff}
+.ends t2

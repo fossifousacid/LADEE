@@ -1,0 +1,24 @@
+* T1  DIFFERENTIAL SOURCE FOLLOWERS -> 2-OP-AMP INA
+* Piezo floats across the two gates. Each JFET is a unity follower (no
+* voltage gain, VDS fixed by RDD), so all gain is set by resistors in a
+* two-op-amp instrumentation amplifier: gain = (1 + k) * follower gain.
+* Feedback: only local, inside the op amps.
+* jfets: PZP:S1:D1 PZN:S2:D2
+* opamps: 2
+.subckt t1 PZP PZN OUT VP VN params: rb=100Meg rdd=82k rs=100k r=1k k=9.2
+RB1  PZP 0   {rb}            ; gate DC paths (the piezo floats)
+RB2  PZN 0   {rb}
+XJ1  PZP S1 D1 JFE2325
+XJ2  PZN S2 D2 JFE2325
+RDD1 VP  D1  {rdd}           ; sets VDS near 3 V (gate leakage rises with VDS)
+RDD2 VP  D2  {rdd}
+RS1  S1  VN  {rs}            ; follower bias
+RS2  S2  VN  {rs}
+* two-op-amp INA: OUT = (1+k)(S1 - S2)
+XU1  S2 N1 VP VN O1 OPA1692
+R1A  N1  0   {k*r}
+R1B  O1  N1  {r}
+XU2  S1 N2 VP VN OUT OPA1692
+R2A  O1  N2  {r}
+R2B  OUT N2  {k*r}
+.ends t1

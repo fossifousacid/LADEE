@@ -11,6 +11,14 @@ Battery-powered audio preamp for a piezo pickup (about 1 nF), amp close to the p
 - Piezo: not ground-referenced (floating or bootstrapped).
 - Gain: 20 dB at 1 kHz.* Other gains to be explored later.
 
+## Part notes
+
+- JFE2325 has a built-in diode from source to gate, so each gate biases itself near its
+  source. Gate bias resistors are not needed unless they are there for filtering. (In TI's
+  model the gates settle at VGS ≈ +0.1 V with no bias resistor.)
+- TI's JFE2325 model leaks from drain to gate, rising steeply with VDS: about 2 GΩ at 10 V,
+  negligible at 3 V. The model's leakage carries no noise.
+
 ## Requirements
 
 | Parameter | Requirement | Condition |

@@ -12,11 +12,17 @@ bytes, so `sha256sum -c SHA256SUMS` here checks them.
 | `ad797_adi.sub` | AD797 | Analog Devices, Rev. A, 10/92. Same mirror, `.../sub/ad797.sub` |
 | `nxp_bc848b_q.lib` | BC848B-Q | Nexperia, https://assets.nexperia.com/documents/spice-model/BC848B-Q.txt |
 | `nxp_bc847qas.lib` | BC847QAS (matched dual BC847B) | Nexperia, https://assets.nexperia.com/documents/spice-model/BC847QAS.txt |
-| `dio_bc847c.lib` | BC847C | Diodes Inc., https://www.diodes.com/spice/download/2847/BC847C.spice.txt |
+| `dio_bc847c.lib` | BC847C | Diodes Inc., https://www.diodes.com/spice/download/2847/BC847C.spice.txt, downloaded 2026-12-18 (vendor bytes; the earlier checksum was of a hand-transcribed copy) |
 
 The mirror copies were not compared against the vendors' current downloads.
 
-## ngspice versions of the TI op amps
+## ngspice versions
+
+`python3 derive.py` makes these and checks every file against `SHA256SUMS`.
+
+`dio_bc847c_ngspice.lib`: line endings stripped and the file's bare `BJTs` line commented out (ngspice would read it as a B source).
+
+### TI op amps
 
 `opa1692_ti_ngspice.lib` and `opa1611_ti_ngspice.lib` are made from the TI files
 by text substitution only. TI marks internal resistors noiseless with

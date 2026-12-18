@@ -1,0 +1,24 @@
+* T3  COMMON-SOURCE + BOOTSTRAPPED CASCODE, PIEZO TIED TO SOURCE
+* Single JFET input: the piezo sits between J1's gate and source, so the
+* full piezo voltage is VGS and RS does not degenerate it. J2 cascodes
+* J1; its gate rides on J1's source (CB), so J1's VDS stays constant
+* (no Miller, no VDS modulation). No global feedback: gain = gm * RD *
+* op-amp gain, so it moves with IDSS. Output is inverted.
+* jfets: PZP:PZN:D1 G2:D1:D2
+* opamps: 1
+.subckt t3 PZP PZN OUT VP VN params: rb=100Meg rs=820 rbc1=1Meg rbc2=187k rd=18k rop=1k kop=0 riso=100
+RB   PZP 0   {rb}
+RS   PZN 0   {rs}            ; self-bias; piezo cold end is the source
+XJ1  PZP PZN D1 JFE2325
+XJ2  G2  D1  D2 JFE2325      ; cascode
+RBC1 VP  G2  {rbc1}
+RBC2 G2  PZN {rbc2}
+CB   G2  PZN 1u              ; bootstrap: G2 follows the source
+RD   VP  D2  {rd}
+CO   D2  A   1u
+RA   A   0   1Meg
+XU1  A   N1  VP VN O1 OPA1692
+RISO O1  OUT {riso}           ; isolates the load capacitance
+R1   N1  0   {rop}
+R2   O1  N1   {kop*rop+1m}
+.ends t3

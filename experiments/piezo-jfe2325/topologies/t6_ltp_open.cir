@@ -1,0 +1,25 @@
+* T6  LONG-TAILED PAIR, OPEN LOOP, DEGENERATED
+* Piezo floats across the two gates of a long-tailed pair; RSD per source
+* sets linearity, RT sets the tail current. One op amp turns the drains
+* into a single-ended output. No global feedback: gain depends on gm.
+* jfets: PZP:S1:D1 PZN:S2:D2
+* opamps: 1
+.subckt t6 PZP PZN OUT VP VN params: rb=100Meg rsd=1k rt=36.6k rd=59k r1=100k kd=0.48 cfb=10p
+RB1  PZP 0   {rb}
+RB2  PZN 0   {rb}
+XJ1  PZP S1 D1 JFE2325
+XJ2  PZN S2 D2 JFE2325
+RSD1 S1  T   {rsd}
+RSD2 S2  T   {rsd}
+RT   T   VN  {rt}
+RD1  VP  D1  {rd}
+RD2  VP  D2  {rd}
+* difference amp: OUT = kd (D2 - D1)
+XU1  P N VP VN OUT OPA1692
+RA   D1  N   {r1}
+RBB  OUT N   {kd*r1}
+CFB1 OUT N   {cfb}
+RC   D2  P   {r1}
+RDD  P   0   {kd*r1}
+CFB2 P   0   {cfb}
+.ends t6

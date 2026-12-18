@@ -19,3 +19,6 @@ params.in.*
 results.out*
 JEGAGlobal.log
 workdir*/
+
+# Dakota run folders (evals.jsonl, dakota.out); copy results worth keeping elsewhere
+experiments/*/runs/
