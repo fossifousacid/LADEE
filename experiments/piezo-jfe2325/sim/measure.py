@@ -24,6 +24,20 @@ THD_LEVELS = [0.01, 0.0316, 0.1, 0.316, 1.0, 3.16, 10.0]   # V rms at 1 kHz
 SPEC_THD_LEVELS = (0.01, 0.0316, 0.1)  # V rms, 10 to 100 mV (SPEC.md)
 CL_LOADS = ('10p', '1n')
 
+OBJECTIVES = ['noise_uv', 'power_mw', 'neg_swing_v', 'hum_uv']
+CONSTRAINTS = [  # name, lower, upper (SPEC.md; stab_peak_db and dc_headroom_v are stand-ins, see above)
+    ('thd_pct', None, 0.01), ('g60_rel_db', -3.0, None), ('gain_db', 0.0, 40.0),
+    ('g20k_rel_db', -3.0, None), ('passband_peak_db', None, 1.0), ('stab_peak_db', None, 2.3),
+    ('overshoot_pct', None, 10.0), ('sat_margin_v', 0.5, None), ('recovery_s', None, 1.0),
+    ('startup_s', None, 3.0), ('dc_headroom_v', 0.5, None)]
+SLOW = ('recovery_s', 'startup_s')    # measured only when every other constraint passes
+
+
+def passes(res, names):
+    return all((lo is None or res[n] >= lo) and (hi is None or res[n] <= hi)
+               for n, lo, hi in CONSTRAINTS if n in names)
+
+
 PENALTY = {'noise_uv': 1e6, 'power_mw': 1e4, 'neg_swing_v': 0.0, 'hum_uv': 1e6,
            'thd_pct': 100.0, 'g60_rel_db': -100.0, 'gain_db': -100.0, 'g20k_rel_db': -100.0,
            'passband_peak_db': 100.0, 'stab_peak_db': 100.0, 'overshoot_pct': 1000.0,
@@ -170,7 +184,8 @@ def measure(body, facts, keep=None):
 
     'stage' says how far it got: 0 no DC point, 1 DC point (op amps railed),
     2 gain at 1 kHz outside 0..40 dB, 3 AC/noise/hum done, 4 unstable step at 10 pF,
-    5 THD done, 6 overload and start-up done. What was not reached keeps its penalty.
+    5 THD done, 6 overload and start-up done (only when every other constraint passes).
+    What was not reached keeps its penalty.
     keep: directory to leave the ngspice files in.
     """
     wd = keep or tempfile.mkdtemp(prefix='ladee_')
@@ -255,10 +270,10 @@ def measure(body, facts, keep=None):
     res['neg_swing_v'] = -swing
     res['thd_levels'] = thd
     res['stage'] = 5
-    if not (10 <= g <= 30 and res['dc_headroom_v'] > 1.0 and res['sat_margin_v'] > 0 and swing > 0):
+    if swing <= 0 or not passes(res, [c[0] for c in CONSTRAINTS if c[0] not in SLOW]):
         return res
 
-    # 6. overload recovery and start-up (slow)
+    # 6. overload recovery and start-up (slow): only for candidates that pass everything else
     res.update(stage2(body, v['V_OUT'], 2 * swing * math.sqrt(2), wd)[0])
     res['stage'] = 6
     return res

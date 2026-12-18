@@ -14,12 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cores, measure, slots
 
-OBJECTIVES = ['noise_uv', 'power_mw', 'neg_swing_v', 'hum_uv']
-CONSTRAINTS = [  # name, lower, upper. SPEC.md; stab_peak_db and dc_headroom_v are stand-ins (measure.py)
-    ('thd_pct', None, 0.01), ('g60_rel_db', -3.0, None), ('gain_db', 19.0, 21.0),
-    ('g20k_rel_db', -3.0, None), ('passband_peak_db', None, 1.0), ('stab_peak_db', None, 2.3),
-    ('overshoot_pct', None, 10.0), ('sat_margin_v', 0.5, None), ('recovery_s', None, 1.0),
-    ('startup_s', None, 3.0), ('dc_headroom_v', 0.5, None)]
+from measure import CONSTRAINTS, OBJECTIVES
 BIG = 1e30
 
 
