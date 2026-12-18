@@ -1,4 +1,0 @@
-append XSCHEM_LIBRARY_PATH :[file dirname [info script]]
-append XSCHEM_LIBRARY_PATH :/usr/share/xschem/xschem_library/devices
-set dark_colorscheme 0
-set netlist_dir [file dirname [info script]]/netlist

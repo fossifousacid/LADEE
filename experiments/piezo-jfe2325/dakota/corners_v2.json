@@ -1,8 +1,0 @@
-{
- "_comment": "v2 worst-case corners. Process limits are the datasheet's 25 C IDSS range (220..500 uA) paired with the VGS(off) range (-0.8..-1.2 V, the model's VTO); channel 2 is offset by the datasheet's max mismatch (5 % IDSS, 30 mV). Temperature is the commercial range 0..70 C (my choice for audio gear); the user's JFET model moves BETA and VTO with temperature itself.",
- "corners": [
-  {"name": "typ", "temp": 25, "process": {"idss1": 385e-6, "idss2": 385e-6, "vto1": -1.10, "vto2": -1.10}},
-  {"name": "hi",  "temp": 0,  "process": {"idss1": 500e-6, "idss2": 475e-6, "vto1": -1.20, "vto2": -1.17}},
-  {"name": "lo",  "temp": 70, "process": {"idss1": 220e-6, "idss2": 231e-6, "vto1": -0.80, "vto2": -0.83}}
- ]
-}
