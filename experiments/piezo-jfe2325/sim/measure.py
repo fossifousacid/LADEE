@@ -217,7 +217,7 @@ def stage2(body, rest_v, bamp, wd, timeout=180):
     return res, out + out2
 
 
-def measure(body, facts, keep=None, upto=6, slow_timeout=180):
+def measure(body, facts, keep=None, upto=6, slow_timeout=180, swing=False):
     """Every response for one circuit, cheapest checks first; stops at the first gate it fails.
 
     'stage' says how far it got: 0 no DC point, 1 DC point (op amps railed),
@@ -225,7 +225,8 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     5 THD done, 6 overload and start-up done (only when every other constraint passes).
     What was not reached keeps its penalty.
     keep: directory to leave the ngspice files in. upto: last stage to run (5 = the fast
-    checks only: bias, AC at both loads, noise, hum, idle, step, THD at 10-100 mV).
+    checks only: bias, AC at both loads, noise, hum, idle, step, THD at 10-100 mV). swing=True with
+    upto=5 also sweeps THD to clipping for the clean input swing, without the slow tests.
     """
     wd = keep or tempfile.mkdtemp(prefix='ladee_')
     TIMES.clear()
@@ -316,7 +317,7 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
 
     # 5. THD per level, stopping once it reaches 1 % (upto=5: only SPEC.md's 10-100 mV levels)
     thd = []
-    for i, amp in enumerate(THD_LEVELS if upto > 5 else SPEC_THD_LEVELS):
+    for i, amp in enumerate(THD_LEVELS if upto > 5 or swing else SPEC_THD_LEVELS):
         _run(bench(body), f'alter @VPZ[sin] = [ 0 {amp * math.sqrt(2):.6g} 1k ]\n'
                           f'tran 1u {THD_T0 + 2e-3:.6g} {THD_T0:.6g} 2u\nwrdata {wd}/thd{i}.txt v(OUT)', wd, 30, f'thd{i}')
         thd.append(_thd(wd, i))
@@ -326,6 +327,9 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     res['thd_pct'] = max(thd[THD_LEVELS.index(x)] for x in SPEC_THD_LEVELS)
     res['stage'] = 5
     if upto <= 5:
+        if swing:
+            res['neg_swing_v'] = -_swing(thd)
+            res['thd_levels'] = thd
         return res
     swing = _swing(thd)
     res['neg_swing_v'] = -swing

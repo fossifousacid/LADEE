@@ -13,23 +13,25 @@ import math
 IDSS, VP_ABS, VGS0, VBE = 373e-6, 1.1, 0.10, 0.65
 
 
-def equations(cp=1e-9, gain_db=20.0, vds=2.4, k=10.0, f_lo=1.0, f_u=300e3, f_hi=20e3, f_hp=60.0, rs=22.0):
+def equations(cp=1e-9, gain_db=20.0, vds=2.4, k=10.0, f_lo=1.0, f_u=300e3, f_hi=20e3, f_hp=60.0, rs=22.0,
+              split=0.5, vc_frac=0.5, r1=1e3):
     i_d = 2 * IDSS * (1 + VGS0 / VP_ABS) ** 2       # two JFETs, floating gates at VGS ~ +0.1 V
     gm = 2 * 2 * IDSS / VP_ABS * (1 + VGS0 / VP_ABS)
     vs = i_d * rs
     vb = vs + vds + VBE
     rb2 = 15e3; rb1 = rb2 * (18 - vb) / vb
-    vc = (18 + vs + vds + 0.3) / 2                  # collector midway between rail and cascode saturation
+    vlow = vs + vds + 0.3                           # where the cascode saturates
+    vc = vlow + vc_frac * (18 - vlow)               # vc_frac 0.5: midway between that and the rail
     rc = (18 - vc) / i_d
     cf = cp / 10 ** (gain_db / 20)                  # single-ended charge gain = Cp / CF
     beta = cf / (cf + cp)
-    r1 = 1e3; r2 = (k - 1) * r1
+    r2 = (k - 1) * r1
     ccomp = gm * k * beta / (2 * math.pi * f_u)     # T = gm k beta / (2 pi f C): unity at f_u
     # 20 kHz Sallen-Key low-pass, unity gain, equal R, Butterworth: C(feedback) = 2 C(ground)
     rlp = 10e3; c_m = 1 / (2 * math.pi * f_hi * rlp)
     # 60 Hz Sallen-Key high-pass, unity gain, equal C, Butterworth: R(ground) = 2 R(feedback)
     chp = 100e-9; rhp = 1 / (2 * math.pi * f_hp * chp)
-    return dict(i_d=i_d, gm=gm, rs=rs, rb1=rb1, rb2=rb2, rca=rc / 2, rcb=rc / 2, cf=cf, r1=r1, r2=r2,
+    return dict(i_d=i_d, gm=gm, rs=rs, rb1=rb1, rb2=rb2, rca=rc * split, rcb=rc * (1 - split), cf=cf, r1=r1, r2=r2,
                 c1=min(1 / (2 * math.pi * f_lo * r1), 47e-6), cb=4.7e-6, cc=1e-6, ra=1e6, ccomp=ccomp,
                 rlp=rlp, clp_f=c_m * math.sqrt(2), clp_g=c_m / math.sqrt(2),
                 chp=chp, rhp_f=rhp / math.sqrt(2), rhp_g=rhp * math.sqrt(2), vc=vc, vb=vb, t_1k=f_u / 1e3)

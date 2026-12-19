@@ -14,16 +14,18 @@ IDSS, VP_ABS, VGS0 = 373e-6, 1.1, 0.10        # JFE2325 typical (TI model); VGS 
 VBE = 0.65
 
 
-def equations(cp=1e-9, gain_db=20.0, vds=2.4, k=10.0, f_lo=1.0, f_hi=20e3, f_hp=60.0):
+def equations(cp=1e-9, gain_db=20.0, vds=2.4, k=10.0, f_lo=1.0, f_hi=20e3, f_hp=60.0,
+              split=0.5, vc_frac=0.5, r1=1e3):
     """Physical choices -> component values (one side)."""
     i_d = IDSS * (1 + VGS0 / VP_ABS) ** 2            # gates float: VGS ~ +0.1 V
     gm = 2 * IDSS / VP_ABS * (1 + VGS0 / VP_ABS)
     vb = vds + VBE                                   # sources at 0 V
     rb2 = 15e3; rb1 = rb2 * (18 - vb) / vb
-    vc = (18 + vds + 0.3) / 2                        # collector midway between rail and cascode saturation
+    vlow = vds + 0.3                                 # where the cascode saturates
+    vc = vlow + vc_frac * (18 - vlow)                # vc_frac 0.5: midway between that and the rail
     rc = (18 - vc) / i_d
     cf = 2 * cp / 10 ** (gain_db / 20)               # balanced charge gain = 2 Cp / CF
-    r1 = 1e3; r2 = (k - 1) * r1
+    r2 = (k - 1) * r1
     c1 = 1 / (2 * math.pi * f_lo * r1)               # op amp back to unity gain below f_lo
     # Compensation: a capacitor from each collector to ground makes the forward path an
     # integrator (gm k / jwC), independent of the bootstrapped collector impedance, so the
@@ -40,7 +42,7 @@ def equations(cp=1e-9, gain_db=20.0, vds=2.4, k=10.0, f_lo=1.0, f_hi=20e3, f_hp=
     chp = 100e-9
     rhp = 1 / (2 * math.pi * f_hp * chp)              # sqrt(Rf Rg)
     rf, rg = rhp / math.sqrt(2), rhp * math.sqrt(2)
-    return dict(i_d=i_d, gm=gm, rb1=rb1, rb2=rb2, rca=rc / 2, rcb=rc / 2, cf=cf, r1=r1, r2=r2,
+    return dict(i_d=i_d, gm=gm, rb1=rb1, rb2=rb2, rca=rc * split, rcb=rc * (1 - split), cf=cf, r1=r1, r2=r2,
                 c1=min(c1, 47e-6), cb=4.7e-6, cc=1e-6, ra=1e6, vc=vc, vb=vb, ccomp=ccomp, c2=c2,
                 chp=chp, rf=rf, rg=rg, t_1k=f_u / 1e3)
 
