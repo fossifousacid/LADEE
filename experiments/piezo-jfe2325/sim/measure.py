@@ -24,10 +24,15 @@ THD_LEVELS = [0.01, 0.0316, 0.1, 0.316, 1.0, 3.16, 10.0]   # V rms at 1 kHz
 SPEC_THD_LEVELS = (0.01, 0.0316, 0.1)  # V rms, 10 to 100 mV (SPEC.md)
 CL_LOADS = ('10p', '1n')
 
+# -3 dB corners, as octaves from 60 Hz and 20 kHz: 48-72 Hz and 16-24 kHz (SPEC.md)
+LO_OCT = (math.log2(48 / 60), math.log2(72 / 60))
+HI_OCT = (math.log2(16e3 / 20e3), math.log2(24e3 / 20e3))
+FLAT_BAND = (120, 10e3)                 # passband flatness band, Hz (SPEC.md, an assumption)
 OBJECTIVES = ['noise_uv', 'power_mw', 'neg_swing_v', 'hum_uv']
-CONSTRAINTS = [  # name, lower, upper (SPEC.md; stab_peak_db and dc_headroom_v are stand-ins, see above)
-    ('thd_pct', None, 0.01), ('g60_rel_db', -3.0, None), ('gain_db', 0.0, 40.0),
-    ('g20k_rel_db', -3.0, None), ('passband_peak_db', None, 1.0), ('stab_peak_db', None, 2.3),
+CONSTRAINTS = [  # name, lower, upper (SPEC.md; dc_headroom_v and idle_drift_v are stand-ins, see above)
+    ('thd_pct', None, 0.01), ('gain_db', 0.0, 40.0),
+    ('lo_corner_oct', LO_OCT[0], LO_OCT[1]), ('hi_corner_oct', HI_OCT[0], HI_OCT[1]),
+    ('flatness_db', None, 1.0), ('passband_peak_db', None, 1.0),
     ('overshoot_pct', None, 10.0), ('sat_margin_v', 0.5, None), ('recovery_s', None, 1.0),
     ('startup_s', None, 3.0), ('dc_headroom_v', 0.5, None), ('idle_drift_v', None, 0.5)]
 SLOW = ('recovery_s', 'startup_s')    # measured only when every other constraint passes
@@ -39,8 +44,8 @@ def passes(res, names):
 
 
 PENALTY = {'noise_uv': 1e6, 'power_mw': 1e4, 'neg_swing_v': 0.0, 'hum_uv': 1e6,
-           'thd_pct': 100.0, 'g60_rel_db': -100.0, 'gain_db': -100.0, 'g20k_rel_db': -100.0,
-           'passband_peak_db': 100.0, 'stab_peak_db': 100.0, 'overshoot_pct': 1000.0,
+           'thd_pct': 100.0, 'gain_db': -100.0, 'lo_corner_oct': -10.0, 'hi_corner_oct': 10.0, 'flatness_db': 100.0,
+           'passband_peak_db': 100.0, 'overshoot_pct': 1000.0,
            'sat_margin_v': -10.0, 'recovery_s': 100.0, 'startup_s': 100.0, 'dc_headroom_v': -100.0,
            'idle_drift_v': 100.0}
 
@@ -100,12 +105,25 @@ def _wave(path):
 
 
 def _ac(cl):
+    """AC sweep at load cl: gain at 1 kHz, both -3 dB corners, flatness over FLAT_BAND, peak anywhere."""
     t = cl.upper()
-    return [f'alter CL {cl}', 'ac dec 25 1 10meg',
-            f'meas ac g1k{t} find vdb(OUT) at=1k', f'meas ac g60{t} find vdb(OUT) at=60',
-            f'meas ac g20k{t} find vdb(OUT) at=20k', f'meas ac pb{t} max vdb(OUT) from=20 to=20k',
-            f'meas ac pk{t} max vdb(OUT) from=10 to=10meg'] + \
-           [f'echo "{k}{t}=$&{k.lower()}{t}"' for k in ('G1K', 'G60', 'G20K', 'PB', 'PK')]
+    return [f'alter CL {cl}', 'ac dec 40 1 10meg',
+            f'meas ac g1k{t} find vdb(OUT) at=1k', f'let tgt{t} = g1k{t} - 3',
+            f'meas ac flo{t} when vdb(OUT)=$&tgt{t} from=1 to=1k', f'meas ac fhi{t} when vdb(OUT)=$&tgt{t} from=1k to=10meg',
+            f'meas ac fmx{t} max vdb(OUT) from={FLAT_BAND[0]} to={FLAT_BAND[1]}',
+            f'meas ac fmn{t} min vdb(OUT) from={FLAT_BAND[0]} to={FLAT_BAND[1]}',
+            f'meas ac pk{t} max vdb(OUT) from=1 to=10meg'] + \
+           [f'echo "{k}{t}=$&{k.lower()}{t}"' for k in ('G1K', 'FLO', 'FHI', 'FMX', 'FMN', 'PK')]
+
+
+def _band(a, t):
+    """Corner octaves, flatness and peak from one _ac run; a corner never crossed is the sweep's end."""
+    g = a[f'G1K{t}']
+    flo, fhi = a.get(f'FLO{t}', 1.0), a.get(f'FHI{t}', 10e6)
+    return {'lo_corner_oct': math.log2(flo / 60), 'hi_corner_oct': math.log2(fhi / 20e3),
+            'f_lo_hz': flo, 'f_hi_hz': fhi,
+            'flatness_db': max(abs(a[f'FMX{t}'] - g), abs(a[f'FMN{t}'] - g)) if f'FMX{t}' in a else 100.0,
+            'passband_peak_db': a[f'PK{t}'] - g}
 
 
 def _thd(wd, i):
@@ -234,8 +252,7 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
         return res
     g = a['G1K10P']
     res['gain_db'] = g
-    res['g60_rel_db'], res['g20k_rel_db'] = a['G6010P'] - g, a['G20K10P'] - g
-    res['passband_peak_db'], res['stab_peak_db'] = a['PB10P'] - g, a['PK10P'] - g
+    res.update(_band(a, '10P'))         # corners are those at the 10 pF load
     res['stage'] = 2
     if not 0 <= g <= 40:
         return res
@@ -247,11 +264,9 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     b = _vals(_run(bench(body), '\n'.join(c), wd, 15, 'ac1n+noise'))
     if any(k not in b for k in ('G1K1N', 'NOISE', 'HUM')):
         return res
-    g1 = b['G1K1N']
-    res['g60_rel_db'] = min(res['g60_rel_db'], b['G601N'] - g1)
-    res['g20k_rel_db'] = min(res['g20k_rel_db'], b['G20K1N'] - g1)
-    res['passband_peak_db'] = max(res['passband_peak_db'], b['PB1N'] - g1)
-    res['stab_peak_db'] = max(res['stab_peak_db'], b['PK1N'] - g1)
+    b1 = _band(b, '1N')                 # at 1 nF: flatness and peaking must hold too
+    res['flatness_db'] = max(res['flatness_db'], b1['flatness_db'])
+    res['passband_peak_db'] = max(res['passband_peak_db'], b1['passband_peak_db'])
     res['noise_uv'] = b['NOISE'] * 1e6
     res['hum_uv'] = b['HUM'] / 10 ** (g / 20) * 1e6
     res['stage'] = 3

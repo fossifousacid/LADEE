@@ -10,6 +10,8 @@ Battery-powered audio preamp for a piezo pickup (about 1 nF), amp close to the p
 - Supply: ±18 V.
 - Piezo: not ground-referenced (floating or bootstrapped).
 - Gain: anywhere from 0 to 40 dB at 1 kHz; no fixed target.
+- Response: band-pass, about 60 Hz to 20 kHz. Filter order on each side is open (for Dakota
+  to choose); positive and negative feedback may both be used to shape it.
 
 ## Part notes
 
@@ -25,11 +27,12 @@ Battery-powered audio preamp for a piezo pickup (about 1 nF), amp close to the p
 |---|---|---|
 | THD | ≤ 0.01 % | 1 kHz, 10 to 100 mV rms in* |
 | THD, clip onset | report only | 1 kHz, 10 mV to 10 V rms in, 5 points/decade |
-| Low end | ≥ −3 dB at 60 Hz | relative to 1 kHz |
 | Gain | 0 to 40 dB | 1 kHz |
 | Gain tolerance | within ±1 dB of typical* | 1 kHz, corners and Monte Carlo |
-| Top end | ≥ −3 dB at 20 kHz | relative to 1 kHz |
-| Passband peaking | ≤ 1 dB | |
+| Low corner (−3 dB) | 48 to 72 Hz | relative to 1 kHz; rolls off below |
+| High corner (−3 dB) | 16 to 24 kHz | relative to 1 kHz; rolls off above |
+| Passband flatness | within ±1 dB of 1 kHz | 120 Hz to 10 kHz* |
+| Passband peaking | ≤ 1 dB | anywhere, relative to 1 kHz |
 | Input noise | minimize | 20 Hz to 20 kHz*, unweighted |
 | Power | minimize | |
 | Clean input swing | maximize | |

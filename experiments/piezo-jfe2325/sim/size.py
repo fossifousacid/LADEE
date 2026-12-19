@@ -14,7 +14,7 @@ import json, math, os, random, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cores, measure, menu, slots
 
-FAST = ['gain_db', 'g60_rel_db', 'g20k_rel_db', 'passband_peak_db', 'stab_peak_db', 'sat_margin_v', 'dc_headroom_v',
+FAST = ['gain_db', 'lo_corner_oct', 'hi_corner_oct', 'flatness_db', 'passband_peak_db', 'sat_margin_v', 'dc_headroom_v',
         'idle_drift_v', 'overshoot_pct', 'thd_pct']
 FAST_STAGE = 5      # measure.measure(upto=5): bias, AC, noise, hum, idle, step, THD at 10-100 mV
 FAST_CONSTRAINTS = [c for c in measure.CONSTRAINTS if c[0] in FAST]
@@ -46,10 +46,10 @@ def design(core, disc, types, values):
 
 
 MEASURED_BY_STAGE = {1: {'sat_margin_v', 'dc_headroom_v'},
-                     2: {'sat_margin_v', 'dc_headroom_v', 'gain_db', 'g60_rel_db', 'g20k_rel_db',
-                         'passband_peak_db', 'stab_peak_db'},
-                     3: {'sat_margin_v', 'dc_headroom_v', 'gain_db', 'g60_rel_db', 'g20k_rel_db',
-                         'passband_peak_db', 'stab_peak_db'},
+                     2: {'sat_margin_v', 'dc_headroom_v', 'gain_db', 'lo_corner_oct', 'hi_corner_oct',
+                         'flatness_db', 'passband_peak_db'},
+                     3: {'sat_margin_v', 'dc_headroom_v', 'gain_db', 'lo_corner_oct', 'hi_corner_oct',
+                         'flatness_db', 'passband_peak_db'},
                      4: set(FAST) - {'thd_pct'}}
 
 

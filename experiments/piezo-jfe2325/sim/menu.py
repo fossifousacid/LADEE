@@ -20,6 +20,7 @@ ROLE_TYPES = {
     'ref':    ['open', 'short', 'R'],                        # op-amp inputs to REF
     'fb':     ['open', 'short', 'R', 'C', 'R||C', 'R+C'],   # from the op-amp output
     'tie':    ['open', 'R', 'C', 'R||C'],                    # between two signal nodes
+    'gate':   ['open', 'C'],                                 # touches a JFET gate: no resistors (SPEC.md)
 }
 # log10 ranges per role: (R, C, L)
 ROLE_RANGES = {
@@ -30,13 +31,14 @@ ROLE_RANGES = {
     'ref':    ((3, 7), (-12, -6), (-6, 0)),
     'fb':     ((1, 9), (-12, -8), (-6, 0)),
     'tie':    ((1, 9), (-12, -6), (-6, 0)),
+    'gate':   ((1, 9), (-12, -8), (-6, 0)),
 }
 ROLES = {
     'dvp': 'load', 'd1vp': 'load', 'g2vp': 'bias', 'bvp': 'bias',
-    'd0': 'shunt', 's0': 'shunt', 'svn': 'shunt', 'n0': 'shunt', 'g20': 'bias', 'b0': 'bias', 'g0': 'bias',
+    'd0': 'shunt', 's0': 'shunt', 'svn': 'shunt', 'n0': 'shunt', 'g20': 'bias', 'b0': 'bias', 'g0': 'gate',
     'da': 'couple', 'ar': 'ref', 'rn': 'ref',
-    'og': 'fb', 'os': 'fb', 'od': 'fb', 'on': 'fb',
-    'gs': 'tie', 'g2s': 'tie', 'g2d': 'tie', 'bs': 'tie', 'ss': 'tie', 'dd': 'tie', 'gg': 'tie',
+    'og': 'gate', 'os': 'fb', 'od': 'fb', 'on': 'fb',
+    'gs': 'gate', 'g2s': 'tie', 'g2d': 'tie', 'bs': 'tie', 'ss': 'tie', 'dd': 'tie', 'gg': 'gate',
 }
 DISCRETE = {'se': {'pol': [0, 1], 'stack': list(range(6))},
             'diff': {'pol': [0, 1], 'outmode': [0, 1], 'bjt': [0, 1]}}
