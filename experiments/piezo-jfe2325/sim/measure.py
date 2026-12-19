@@ -169,6 +169,32 @@ def _overshoot(wd, cl):
         return 1000.0
 
 
+def _thd_at(body, wd, amp, tag):
+    """THD (%) for one 1 kHz input level (V rms)."""
+    _run(bench(body), f'alter @VPZ[sin] = [ 0 {amp * math.sqrt(2):.6g} 1k ]\n'
+                      f'tran 1u {THD_T0 + 2e-3:.6g} {THD_T0:.6g} 2u\nwrdata {wd}/thd{tag}.txt v(OUT)', wd, 30, f'thd{tag}')
+    return _thd(wd, tag)
+
+
+def _swing_bisect(body, wd, thd, steps=4):
+    """Clean input swing: the coarse levels bracket the 1 % point within 3.16x; halve that bracket
+    (in log) `steps` times. Interpolating across the bracket instead overestimates badly, because
+    the level past clipping often fails outright and reads 100 %."""
+    if thd[0] >= 1.0:
+        return 0.0
+    i = next((k for k in range(1, len(THD_LEVELS)) if thd[k] >= 1.0), None)
+    if i is None:
+        return THD_LEVELS[-1]
+    lo, hi = THD_LEVELS[i - 1], THD_LEVELS[i]
+    for n in range(steps):
+        mid = math.sqrt(lo * hi)
+        if _thd_at(body, wd, mid, f'b{n}') < 1.0:
+            lo = mid
+        else:
+            hi = mid
+    return math.sqrt(lo * hi)
+
+
 def _swing(thd):
     """Input rms where THD first reaches 1 % (log interpolation between levels)."""
     if thd[0] >= 1.0:
@@ -328,10 +354,10 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180, swing=False):
     res['stage'] = 5
     if upto <= 5:
         if swing:
-            res['neg_swing_v'] = -_swing(thd)
+            res['neg_swing_v'] = -_swing_bisect(body, wd, thd)
             res['thd_levels'] = thd
         return res
-    swing = _swing(thd)
+    swing = _swing_bisect(body, wd, thd)
     res['neg_swing_v'] = -swing
     res['thd_levels'] = thd
     res['stage'] = 5
