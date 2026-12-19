@@ -29,7 +29,7 @@ CONSTRAINTS = [  # name, lower, upper (SPEC.md; stab_peak_db and dc_headroom_v a
     ('thd_pct', None, 0.01), ('g60_rel_db', -3.0, None), ('gain_db', 0.0, 40.0),
     ('g20k_rel_db', -3.0, None), ('passband_peak_db', None, 1.0), ('stab_peak_db', None, 2.3),
     ('overshoot_pct', None, 10.0), ('sat_margin_v', 0.5, None), ('recovery_s', None, 1.0),
-    ('startup_s', None, 3.0), ('dc_headroom_v', 0.5, None)]
+    ('startup_s', None, 3.0), ('dc_headroom_v', 0.5, None), ('idle_drift_v', None, 0.5)]
 SLOW = ('recovery_s', 'startup_s')    # measured only when every other constraint passes
 
 
@@ -41,7 +41,8 @@ def passes(res, names):
 PENALTY = {'noise_uv': 1e6, 'power_mw': 1e4, 'neg_swing_v': 0.0, 'hum_uv': 1e6,
            'thd_pct': 100.0, 'g60_rel_db': -100.0, 'gain_db': -100.0, 'g20k_rel_db': -100.0,
            'passband_peak_db': 100.0, 'stab_peak_db': 100.0, 'overshoot_pct': 1000.0,
-           'sat_margin_v': -10.0, 'recovery_s': 100.0, 'startup_s': 100.0, 'dc_headroom_v': -100.0}
+           'sat_margin_v': -10.0, 'recovery_s': 100.0, 'startup_s': 100.0, 'dc_headroom_v': -100.0,
+           'idle_drift_v': 100.0}
 
 
 SRC_SINE = 'VPZ PZI PZN DC 0 AC 1 SIN(0 0 1k)'
@@ -183,11 +184,11 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     """Every response for one circuit, cheapest checks first; stops at the first gate it fails.
 
     'stage' says how far it got: 0 no DC point, 1 DC point (op amps railed),
-    2 gain at 1 kHz outside 0..40 dB, 3 AC/noise/hum done, 4 unstable step at 10 pF,
+    2 gain at 1 kHz outside 0..40 dB, 3 AC/noise/hum done, 4 drifts at idle or unstable step at 10 pF,
     5 THD done, 6 overload and start-up done (only when every other constraint passes).
     What was not reached keeps its penalty.
-    keep: directory to leave the ngspice files in. upto: last stage to run (4 = the fast
-    checks only: bias, AC at both loads, noise, hum, step).
+    keep: directory to leave the ngspice files in. upto: last stage to run (5 = the fast
+    checks only: bias, AC at both loads, noise, hum, idle, step, THD at 10-100 mV).
     """
     wd = keep or tempfile.mkdtemp(prefix='ladee_')
     TIMES.clear()
@@ -199,7 +200,7 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
                    ({'O1', 'O2'} if any(' O1 ' in f' {l} ' for l in body) else set()))
     c = ['op', 'echo "IVP=$&i(VP)"', 'echo "IVN=$&i(VN)"']
     c += [f'echo "V_{n}=$&v({n})"' for n in nodes if n not in ('VP', 'VN', '0')]
-    v = _vals(_run(bench(body), '\n'.join(c), wd, 4, 'op'))
+    v = _vals(_run(bench(body), '\n'.join(c), wd, 10, 'op'))
     if any(k not in v for k in ('IVP', 'IVN', 'V_OUT')):
         return res
     idle = facts['opamps'] % 2            # unused half of a dual OPA1692 still draws current
@@ -222,13 +223,13 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
         ideal = [l.replace(' OPA1692', ' OPIDEAL') for l in body] + [
             '.subckt OPIDEAL P N VCC VEE OUT', 'E1 OUT 0 P N 1e5', '.ends']
         outs = [n for n in ('OUT', 'O1', 'O2') if f'V_{n}' in v]
-        w = _vals(_run(bench(ideal), '\n'.join(['op'] + [f'echo "V_{n}=$&v({n})"' for n in outs]), wd, 4, 'op-ideal'))
+        w = _vals(_run(bench(ideal), '\n'.join(['op'] + [f'echo "V_{n}=$&v({n})"' for n in outs]), wd, 10, 'op-ideal'))
         if all(f'V_{n}' in w for n in outs):
             res['dc_overdrive_v'] = max(abs(w[f'V_{n}']) for n in outs) - 17.5
         return res
 
     # 2. gain and band at 10 pF
-    a = _vals(_run(bench(body), '\n'.join(_ac('10p')), wd, 4, 'ac10p'))
+    a = _vals(_run(bench(body), '\n'.join(_ac('10p')), wd, 10, 'ac10p'))
     if 'G1K10P' not in a:
         return res
     g = a['G1K10P']
@@ -243,7 +244,7 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     c = _ac('1n') + ['alter CL 10p', 'noise v(OUT) VPZ dec 20 20 20k 1', 'echo "NOISE=$&inoise_total"',
                      'alter VPZ ac=0', 'alter VHUM ac=1', 'ac lin 3 59 61', 'meas ac hum find vm(OUT) at=60',
                      'echo "HUM=$&hum"']
-    b = _vals(_run(bench(body), '\n'.join(c), wd, 6, 'ac1n+noise'))
+    b = _vals(_run(bench(body), '\n'.join(c), wd, 15, 'ac1n+noise'))
     if any(k not in b for k in ('G1K1N', 'NOISE', 'HUM')):
         return res
     g1 = b['G1K1N']
@@ -257,20 +258,31 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     if upto <= 3:
         return res
 
-    # 4. step at both loads; an oscillating 10 pF step makes every transient below meaningless
+    # 4. idle: 5 ms from the DC point with no input. A DC point the circuit runs away from
+    #    (latch-up, slow oscillation) or a transient ngspice cannot even integrate fails here.
+    _run(bench(body, src=SRC_DC), f'tran 5u 5m 0 10u\nwrdata {wd}/idle.txt v(OUT)', wd, 20, 'idle')
+    try:
+        t, y = _wave(f'{wd}/idle.txt')
+        res['idle_drift_v'] = float(np.abs(y - v['V_OUT']).max()) if t[-1] >= 4.99e-3 else 100.0
+    except Exception:
+        res['idle_drift_v'] = 100.0
+    if res['idle_drift_v'] > 0.5:
+        res['stage'] = 4
+        return res
+    # step at both loads; an oscillating 10 pF step makes every transient below meaningless
     st = []
     for cl in CL_LOADS:
         st += [f'alter CL {cl}', 'tran 0.2u 300u 0 0.5u', f'wrdata {wd}/step{cl}.txt v(OUT)']
-    _run(bench(body, src=SRC_STEP), '\n'.join(st), wd, 8, 'step')
+    _run(bench(body, src=SRC_STEP), '\n'.join(st), wd, 20, 'step')
     ov = {cl: _overshoot(wd, cl) for cl in CL_LOADS}
     res['overshoot_pct'] = max(ov.values())
     res['stage'] = 4
     if ov['10p'] >= 1000 or upto <= 4:
         return res
 
-    # 5. THD per level, stopping once it reaches 1 %
+    # 5. THD per level, stopping once it reaches 1 % (upto=5: only SPEC.md's 10-100 mV levels)
     thd = []
-    for i, amp in enumerate(THD_LEVELS):
+    for i, amp in enumerate(THD_LEVELS if upto > 5 else SPEC_THD_LEVELS):
         _run(bench(body), f'alter @VPZ[sin] = [ 0 {amp * math.sqrt(2):.6g} 1k ]\ntran 1u 6m 4m 2u\n'
                           f'wrdata {wd}/thd{i}.txt v(OUT)', wd, 6, f'thd{i}')
         thd.append(_thd(wd, i))
@@ -278,6 +290,9 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
             break
     thd += [100.0] * (len(THD_LEVELS) - len(thd))
     res['thd_pct'] = max(thd[THD_LEVELS.index(x)] for x in SPEC_THD_LEVELS)
+    res['stage'] = 5
+    if upto <= 5:
+        return res
     swing = _swing(thd)
     res['neg_swing_v'] = -swing
     res['thd_levels'] = thd

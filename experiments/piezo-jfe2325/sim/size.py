@@ -2,7 +2,7 @@
 
 Only the values the topology actually uses are variables, each over its role's
 range (menu.ROLE_RANGES). Candidates are judged on measure.py's fast checks
-(bias, AC at both loads, noise, hum, step), through one graded score (merit): a large
+(bias, AC at both loads, noise, hum, idle, step, THD at 10-100 mV), through one graded score (merit): a large
 penalty per fast stage not reached, plus how far the measured fast constraints
 are missed, plus input noise once it is measured. A circuit that gets further is
 always better; within a stage, closer is better. The search starts from the
@@ -15,8 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cores, measure, menu, slots
 
 FAST = ['gain_db', 'g60_rel_db', 'g20k_rel_db', 'passband_peak_db', 'stab_peak_db', 'sat_margin_v', 'dc_headroom_v',
-        'overshoot_pct']
-FAST_STAGE = 4      # measure.measure(upto=4): bias, AC, noise, hum, step
+        'idle_drift_v', 'overshoot_pct', 'thd_pct']
+FAST_STAGE = 5      # measure.measure(upto=5): bias, AC, noise, hum, idle, step, THD at 10-100 mV
 FAST_CONSTRAINTS = [c for c in measure.CONSTRAINTS if c[0] in FAST]
 
 
@@ -47,7 +47,10 @@ def design(core, disc, types, values):
 
 MEASURED_BY_STAGE = {1: {'sat_margin_v', 'dc_headroom_v'},
                      2: {'sat_margin_v', 'dc_headroom_v', 'gain_db', 'g60_rel_db', 'g20k_rel_db',
-                         'passband_peak_db', 'stab_peak_db'}}
+                         'passband_peak_db', 'stab_peak_db'},
+                     3: {'sat_margin_v', 'dc_headroom_v', 'gain_db', 'g60_rel_db', 'g20k_rel_db',
+                         'passband_peak_db', 'stab_peak_db'},
+                     4: set(FAST) - {'thd_pct'}}
 
 
 def merit(res):
