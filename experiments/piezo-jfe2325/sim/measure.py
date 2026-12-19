@@ -151,10 +151,10 @@ def _swing(thd):
     return THD_LEVELS[-1]
 
 
-def stage2(body, rest_v, bamp, wd):
+def stage2(body, rest_v, bamp, wd, timeout=180):
     """Overload recovery (20 kHz burst, 1-6 ms) and start-up from 0 V rails."""
     res = {}
-    out = _run(bench(body, src=src_burst(bamp)), f'tran 5u 1.2\nwrdata {wd}/burst.txt v(OUT)', wd, 180, 'burst')
+    out = _run(bench(body, src=src_burst(bamp)), f'tran 5u 1.2\nwrdata {wd}/burst.txt v(OUT)', wd, timeout, 'burst')
     try:
         t, y = _wave(f'{wd}/burst.txt')
         if t[-1] < 1.19:
@@ -165,7 +165,7 @@ def stage2(body, rest_v, bamp, wd):
             res['recovery_s'] = 100.0
     except Exception:
         res['recovery_s'] = 100.0
-    out2 = _run(bench(body, src=SRC_DC, supplies='ramp'), f'tran 100u 4 uic\nwrdata {wd}/start.txt v(OUT)', wd, 180, 'startup')
+    out2 = _run(bench(body, src=SRC_DC, supplies='ramp'), f'tran 100u 4 uic\nwrdata {wd}/start.txt v(OUT)', wd, timeout, 'startup')
     try:
         t, y = _wave(f'{wd}/start.txt')
         if t[-1] < 3.99:
@@ -179,14 +179,15 @@ def stage2(body, rest_v, bamp, wd):
     return res, out + out2
 
 
-def measure(body, facts, keep=None):
+def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     """Every response for one circuit, cheapest checks first; stops at the first gate it fails.
 
     'stage' says how far it got: 0 no DC point, 1 DC point (op amps railed),
     2 gain at 1 kHz outside 0..40 dB, 3 AC/noise/hum done, 4 unstable step at 10 pF,
     5 THD done, 6 overload and start-up done (only when every other constraint passes).
     What was not reached keeps its penalty.
-    keep: directory to leave the ngspice files in.
+    keep: directory to leave the ngspice files in. upto: last stage to run (4 = the fast
+    checks only: bias, AC at both loads, noise, hum, step).
     """
     wd = keep or tempfile.mkdtemp(prefix='ladee_')
     TIMES.clear()
@@ -194,7 +195,7 @@ def measure(body, facts, keep=None):
     res.update({'parts': facts['parts'], 'opamps': facts['opamps'], 'stage': 0, 'times': TIMES})
 
     # 1. DC operating point
-    nodes = sorted({n for j in facts['jfets'] + facts.get('bjts', []) for n in j} | {'OUT'} |
+    nodes = sorted({n for j in facts['jfets'] + facts.get('bjts', []) + facts.get('opamp_inputs', []) for n in j} | {'OUT'} |
                    ({'O1', 'O2'} if any(' O1 ' in f' {l} ' for l in body) else set()))
     c = ['op', 'echo "IVP=$&i(VP)"', 'echo "IVN=$&i(VN)"']
     c += [f'echo "V_{n}=$&v({n})"' for n in nodes if n not in ('VP', 'VN', '0')]
@@ -213,8 +214,17 @@ def measure(body, facts, keep=None):
         sat.append(vc - ve - 0.2 if vb - ve > 0.4 else -10.0)
     res['sat_margin_v'] = min(sat)
     res['dc_headroom_v'] = min(18.0 - abs(v[f'V_{n}']) for n in ('OUT', 'O1', 'O2') if f'V_{n}' in v)
+    # how far the op-amp loops are from balance at DC: uV when they work, volts when an output is railed
+    res['dc_error_v'] = max([abs(v.get(f'V_{a}', 0.0) - v.get(f'V_{n}', 0.0)) for a, n in facts.get('opamp_inputs', [])] or [0.0])
     res['stage'] = 1
     if res['dc_headroom_v'] < 0.5:
+        # How far past the rails the loops want to go: re-solve DC with rail-less ideal op amps
+        ideal = [l.replace(' OPA1692', ' OPIDEAL') for l in body] + [
+            '.subckt OPIDEAL P N VCC VEE OUT', 'E1 OUT 0 P N 1e5', '.ends']
+        outs = [n for n in ('OUT', 'O1', 'O2') if f'V_{n}' in v]
+        w = _vals(_run(bench(ideal), '\n'.join(['op'] + [f'echo "V_{n}=$&v({n})"' for n in outs]), wd, 4, 'op-ideal'))
+        if all(f'V_{n}' in w for n in outs):
+            res['dc_overdrive_v'] = max(abs(w[f'V_{n}']) for n in outs) - 17.5
         return res
 
     # 2. gain and band at 10 pF
@@ -244,6 +254,8 @@ def measure(body, facts, keep=None):
     res['noise_uv'] = b['NOISE'] * 1e6
     res['hum_uv'] = b['HUM'] / 10 ** (g / 20) * 1e6
     res['stage'] = 3
+    if upto <= 3:
+        return res
 
     # 4. step at both loads; an oscillating 10 pF step makes every transient below meaningless
     st = []
@@ -253,7 +265,7 @@ def measure(body, facts, keep=None):
     ov = {cl: _overshoot(wd, cl) for cl in CL_LOADS}
     res['overshoot_pct'] = max(ov.values())
     res['stage'] = 4
-    if ov['10p'] >= 1000:
+    if ov['10p'] >= 1000 or upto <= 4:
         return res
 
     # 5. THD per level, stopping once it reaches 1 %
@@ -274,6 +286,6 @@ def measure(body, facts, keep=None):
         return res
 
     # 6. overload recovery and start-up (slow): only for candidates that pass everything else
-    res.update(stage2(body, v['V_OUT'], 2 * swing * math.sqrt(2), wd)[0])
+    res.update(stage2(body, v['V_OUT'], 2 * swing * math.sqrt(2), wd, slow_timeout)[0])
     res['stage'] = 6
     return res

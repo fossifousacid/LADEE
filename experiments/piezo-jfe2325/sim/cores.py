@@ -146,5 +146,6 @@ def circuit(core, v):
         opamps = 1
     else:
         raise ValueError(core)
-    return out, {'jfets': jfets, 'bjts': bjts, 'opamps': opamps, 'parts': sum(S.parts(s[0]) for s in used),
+    inputs = ([('A1', 'N1'), ('A2', 'N2')] + ([('P3', 'N3')] if opamps == 3 else [])) if core == 'diff' else [('A', 'N')]
+    return out, {'jfets': jfets, 'bjts': bjts, 'opamps': opamps, 'opamp_inputs': inputs, 'parts': sum(S.parts(s[0]) for s in used),
                  'largest_c': S.largest_c(used)}
