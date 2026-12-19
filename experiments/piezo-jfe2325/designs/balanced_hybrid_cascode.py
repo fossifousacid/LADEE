@@ -1,4 +1,4 @@
-"""BH: balanced hybrid-cascode charge amplifier, sized from design equations.
+"""Balanced hybrid-cascode charge amplifier, sized from design equations.
 
 Per side x (gate Gx = PZP or PZN, sources grounded, piezo floating across the gates):
   JFE2325 -> BC847C cascode (base B, shared) -> collector Cx, load RCa + RCb from +18 V,

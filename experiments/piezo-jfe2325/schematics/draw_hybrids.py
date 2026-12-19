@@ -1,12 +1,12 @@
-"""Schematics of the hybrid-cascode designs (designs/sh.py, designs/bh.py), values from their equations.
+"""Schematics of the hybrid-cascode designs (designs/se_hybrid_cascode.py, designs/balanced_hybrid_cascode.py), values from their equations.
 
-    python3 draw_hybrids.py svg|png     -> hyb_sh.*, hyb_bh.*
+    python3 draw_hybrids.py svg|png     -> se_hybrid_cascode.*, balanced_hybrid_cascode.*
 """
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'designs'))
 import schemdraw.elements as elm
 from draw import S, ACC
-import sh, bh
+import se_hybrid_cascode as se, balanced_hybrid_cascode as bal
 
 
 def eng(x, unit):
@@ -94,20 +94,20 @@ def sk_highpass(s, x, y, v, lab, chp='chp', rf='rhp_f', rg='rhp_g'):
 
 
 def draw_sh(fmt):
-    v = sh.equations(); s = S()
-    text(s, (-1.4, 10.4), 'Single-ended hybrid cascode charge amplifier (designs/sh.py). Both JFE2325 halves in parallel; piezo gate-to-source;', 10.5)
+    v = se.equations(); s = S()
+    text(s, (-1.4, 10.4), 'Single-ended hybrid cascode charge amplifier (designs/se_hybrid_cascode.py). Both JFE2325 halves in parallel; piezo gate-to-source;', 10.5)
     text(s, (-1.4, 9.8), 'no gate resistor. U1, U2, U3: OPA1692 (one and a half packages). Supplies ±18 V. Values from the design equations.', 10.5)
     o = front(s, v, 'G (PZP)', 'piezo', 'J1 ∥ J2\nJFE2325', 'Q BC847C')
     o2 = sk_lowpass(s, o[0], o[1], v, 'U2')
     text(s, (o[0] + 0.4, o[1] - 3.4), '20 kHz Sallen–Key low-pass', 9.5)
     sk_highpass(s, o2[0], o2[1], v, 'U3')
     text(s, (o2[0] + 0.4, o2[1] - 3.6), '60 Hz Sallen–Key high-pass', 9.5)
-    s.save('hyb_sh')
+    s.save('se_hybrid_cascode')
 
 
 def draw_bh(fmt):
-    v = bh.equations(); s = S()
-    text(s, (-1.4, 10.4), 'Balanced hybrid cascode charge amplifier (designs/bh.py). Half 1 drawn (gate PZP, output O1); half 2 is identical', 10.5)
+    v = bal.equations(); s = S()
+    text(s, (-1.4, 10.4), 'Balanced hybrid cascode charge amplifier (designs/balanced_hybrid_cascode.py). Half 1 drawn (gate PZP, output O1); half 2 is identical', 10.5)
     text(s, (-1.4, 9.8), '(gate PZN, output O2). The piezo floats across PZP and PZN. Base network shared. Supplies ±18 V. Values from the equations.', 10.5)
     o = front(s, v, 'PZP', 'ground', 'J1 JFE2325', 'Q1 BC847C')
     s.w(o, (o[0] + 1.0, o[1])); s.net((o[0] + 1.0, o[1]), 'O1')
@@ -119,7 +119,7 @@ def draw_bh(fmt):
     text(s, (29.6, -1.8), '60 Hz Sallen–Key high-pass', 9.5)
     s.a(elm.Capacitor().at((17.0, 6.6)).to((20.0, 6.6)).color(ACC).label('piezo 1 nF', fontsize=9.5, color=ACC))
     s.net((17.0, 6.6), 'PZP', 'left'); s.net((20.0, 6.6), 'PZN')
-    s.save('hyb_bh')
+    s.save('balanced_hybrid_cascode')
 
 
 if __name__ == '__main__':

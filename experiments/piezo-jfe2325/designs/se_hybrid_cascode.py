@@ -1,4 +1,4 @@
-"""SH: single-ended hybrid-cascode charge amplifier, sized from design equations.
+"""Single-ended hybrid-cascode charge amplifier, sized from design equations.
 
 Both JFE2325 halves in parallel (gates = PZP, sources = PZN): half the voltage noise of one
 JFET, where the balanced input has sqrt(2) times it. The piezo's cold end is the sources,

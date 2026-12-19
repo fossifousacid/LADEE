@@ -6,7 +6,7 @@ uncertainty-quantification toolkit) and ngspice to design and check a circuit.
 
 | Experiment | What it is |
 |---|---|
-| [`piezo-jfe2325`](experiments/piezo-jfe2325/) | Low-noise, battery-powered audio front end for a floating piezo on TI's JFE2325 dual JFET, OPA1692 op amp, ±18 V rails. Dakota MOGA over slot-based search spaces (`sim/cores.py`): fixed JFETs, op amps and an optional BC847C cascode, with Dakota choosing the passive in every slot. |
+| [`piezo-jfe2325`](experiments/piezo-jfe2325/) | Low-noise, battery-powered audio front end for a floating piezo on TI's JFE2325 dual JFET, OPA1692 op amp, ±18 V rails. Two BC847C-over-JFET hybrid cascode charge amplifiers (single-ended and balanced) sized from design equations, then refined by Dakota (`pareto_set` over COBYLA) for input noise against clean input swing. |
 
 Each experiment has a short plain-English `SPEC.md` and a `models/` folder
 of vendor SPICE models. Vendor models are copyrighted and not stored here;

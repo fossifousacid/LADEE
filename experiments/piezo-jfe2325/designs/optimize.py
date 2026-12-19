@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Refine a design (sh or bh): Dakota pareto_set over COBYLA, noise vs clean input swing.
+"""Refine a design (se_hybrid_cascode or balanced_hybrid_cascode): Dakota pareto_set over COBYLA, noise vs clean input swing.
 
-    python3 designs/optimize.py sh --evals 120 --run runs/opt3_sh
+    python3 designs/optimize.py se_hybrid_cascode --run runs/se_hybrid_cascode
 
 The variables are the physical choices in the design's equations (gain, JFET VDS, op-amp
 stage gain k, loop crossover, RS, collector split and position, R1), not raw component
@@ -28,12 +28,12 @@ WEIGHTS = [1.0, 0.8, 0.6, 0.4, 0.2]      # weight on log noise; the rest on log 
 
 # name, lower, upper, maps the variable to the equations' keyword
 KNOBS = {
-    'sh': [('gain_10db', 0.6, 4.0, lambda x: ('gain_db', 10 * x)), ('vds', 1.5, 5, lambda x: ('vds', x)),
+    'se_hybrid_cascode': [('gain_10db', 0.6, 4.0, lambda x: ('gain_db', 10 * x)), ('vds', 1.5, 5, lambda x: ('vds', x)),
            ('log_k', math.log10(3), math.log10(30), lambda x: ('k', 10 ** x)),
            ('log_fu', 5, 6, lambda x: ('f_u', 10 ** x)), ('log_rs', 0, 2, lambda x: ('rs', 10 ** x)),
            ('split', 0.2, 0.8, lambda x: ('split', x)), ('vc_frac', 0.3, 0.7, lambda x: ('vc_frac', x)),
            ('log_r1', 2, 4, lambda x: ('r1', 10 ** x))],
-    'bh': [('gain_10db', 0.6, 4.0, lambda x: ('gain_db', 10 * x)), ('vds', 1.5, 5, lambda x: ('vds', x)),
+    'balanced_hybrid_cascode': [('gain_10db', 0.6, 4.0, lambda x: ('gain_db', 10 * x)), ('vds', 1.5, 5, lambda x: ('vds', x)),
            ('log_k', math.log10(3), math.log10(30), lambda x: ('k', 10 ** x)),
            ('split', 0.2, 0.8, lambda x: ('split', x)), ('vc_frac', 0.3, 0.7, lambda x: ('vc_frac', x)),
            ('log_r1', 2, 4, lambda x: ('r1', 10 ** x))],

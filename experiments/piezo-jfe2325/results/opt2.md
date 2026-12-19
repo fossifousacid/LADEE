@@ -1,6 +1,6 @@
 # NOWPAC noise/swing trade-off, 2026-12-19
 
-`designs/optimize.py sh|bh --weights 1,0.8,0.6,0.4 --evals 120`, commit 5ee02e9.
+`designs/optimize.py se_hybrid_cascode|balanced_hybrid_cascode --weights 1,0.8,0.6,0.4 --evals 120`, commit 5ee02e9.
 Raw evaluations stay in the run folders (`runs/`, not tracked).
 Noise is input-referred, 20 Hz-20 kHz; swing is the 1 kHz input where THD reaches 1 %
 (bisected); every point meets every fast SPEC.md line and draws <= 125 mW.
@@ -19,13 +19,13 @@ Overload and start-up on points along the fronts:
 
 | Point | Overload recovery | Start-up |
 |---|---|---|
-| sh 37.9 dB | 17 ms | simulator aborted at 39 ms |
-| sh 28.1 dB | 22 ms | 69 ms |
-| sh 20.4 dB | 14 ms | 75 ms |
-| sh 13.7 dB | simulator aborted (burst 2 x 2.46 V) | 58 ms |
-| sh 2.6 dB | simulator aborted (burst 2 x 9 V, ~25 V peak) | 21 ms |
-| bh 38.5 dB | 13 ms | < 1 ms |
-| bh 19.9 dB | 8 ms | simulator aborted at 2 ms |
+| single-ended 37.9 dB | 17 ms | simulator aborted at 39 ms |
+| single-ended 28.1 dB | 22 ms | 69 ms |
+| single-ended 20.4 dB | 14 ms | 75 ms |
+| single-ended 13.7 dB | simulator aborted (burst 2 x 2.46 V) | 58 ms |
+| single-ended 2.6 dB | simulator aborted (burst 2 x 9 V, ~25 V peak) | 21 ms |
+| balanced 38.5 dB | 13 ms | < 1 ms |
+| balanced 19.9 dB | 8 ms | simulator aborted at 2 ms |
 
 Every run that completed passes with a wide margin; the aborts are ngspice, not measurements.
 

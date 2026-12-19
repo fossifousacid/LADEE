@@ -1,7 +1,7 @@
 """Measure one circuit against SPEC.md with ngspice.
 
 measure(body, facts) -> dict of results. body is the netlist from
-cores.circuit(); the bench around it is fixed:
+a design module's body(); the bench around it is fixed:
 
   PZN -VPZ- PZI -CP- PZP       floating piezo; VPZ is the EMF every number is referred to
                                 (AC 1 + 1 kHz sine, a step, or a gated 20 kHz burst per test)
