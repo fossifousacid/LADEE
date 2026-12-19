@@ -22,6 +22,7 @@ MODELS = os.path.join(os.path.dirname(HERE), 'models')
 VP_PINCH = -1.1                         # JFE2325 pinch-off, TI model typical
 THD_LEVELS = [0.01, 0.0316, 0.1, 0.316, 1.0, 3.16, 10.0]   # V rms at 1 kHz
 SPEC_THD_LEVELS = (0.01, 0.0316, 0.1)  # V rms, 10 to 100 mV (SPEC.md)
+THD_T0 = 30e-3                          # THD analysis starts here: a 60 Hz high-pass settles first
 CL_LOADS = ('10p', '1n')
 
 # -3 dB corners, as octaves from 60 Hz and 20 kHz: 48-72 Hz and 16-24 kHz (SPEC.md)
@@ -56,20 +57,26 @@ SRC_DC = 'VPZ PZI PZN DC 0'
 
 
 def src_burst(amp_pk):
-    """20 kHz burst from 1 ms to 6 ms (100 cycles), then nothing."""
-    return f'BPZ PZI PZN V = (time > 1m && time < 6m) ? {amp_pk:.6g} * sin(6.283185307 * 20e3 * (time - 1m)) : 0'
+    """20 kHz burst from 1 ms to 6 ms (100 cycles), faded in and out over 0.2 ms (a burst cannot
+    switch on in zero time, and ngspice cannot step through one that does)."""
+    env = 'min(1, max(0, (time - 1m) / 0.2m)) * min(1, max(0, (6m - time) / 0.2m))'
+    return f'BPZ PZI PZN V = {amp_pk:.6g} * {env} * sin(6.283185307 * 20e3 * (time - 1m))'
 
 
-def bench(body, src=SRC_SINE, supplies='dc', cp='1n'):
+def bench(body, src=SRC_SINE, supplies='dc', cp='1n', hum=True, gear=False):
+    """hum=False drops the hum injection: with the piezo and a large-signal source it forms a loop of
+    capacitors and voltage sources that ngspice cannot step through in the overload test.
+    gear: the stiffer-proof integration method, for the overload and start-up transients."""
     sup = (['VP VP 0 18', 'VN VN 0 -18'] if supplies == 'dc' else
-           ['VP VP 0 PWL(0 0 1m 18)', 'VN VN 0 PWL(0 0 1m -18)'])
+           ['VP VP 0 PWL(0 0 10m 18)', 'VN VN 0 PWL(0 0 10m -18)'])
     return '\n'.join([
         '* LADEE bench',
         f'.include {MODELS}/jfe2325_ng.lib', f'.include {MODELS}/opa1692_ti_ngspice.lib',
         f'.include {MODELS}/dio_bc847c_ngspice.lib',
-        '.options rshunt=1e13 reltol=1e-4 itl1=500 itl4=50',
+        ('.options rshunt=1e13 reltol=1e-3 itl1=500 itl4=500 method=gear' if gear else
+         '.options rshunt=1e13 reltol=1e-4 itl1=500 itl4=50'),
         *sup, src, f'CP PZI PZP {cp}',
-        'VHUM HUM 0 DC 0 AC 0', 'CH1 HUM PZP 1p', 'CH2 HUM PZN 1p',
+        *(['VHUM HUM 0 DC 0 AC 0', 'CH1 HUM PZP 1p', 'CH2 HUM PZN 1p'] if hum else []),
         *body,
         'RL OUT 0 10k', 'CL OUT 0 10p', ''])
 
@@ -130,9 +137,9 @@ def _thd(wd, i):
     """THD (%) of thd<i>.txt: numpy FFT of the last two 1 kHz cycles, harmonics 2..10."""
     try:
         t, y = _wave(f'{wd}/thd{i}.txt')
-        if t[-1] < 5.99e-3:
+        if t[-1] < THD_T0 + 1.99e-3:
             return 100.0
-        yy = np.interp(np.linspace(4e-3, 6e-3, 4096, endpoint=False), t, y)
+        yy = np.interp(np.linspace(THD_T0, THD_T0 + 2e-3, 4096, endpoint=False), t, y)
         f = np.abs(np.fft.rfft(yy - yy.mean()))
         h = [f[2 * n] for n in range(2, 11)]          # 1 kHz is bin 2 over 2 ms
         return 100 * math.sqrt(sum(x * x for x in h)) / max(f[2], 1e-30)
@@ -141,14 +148,18 @@ def _thd(wd, i):
 
 
 def _overshoot(wd, cl):
-    """Step overshoot (%); 1000 if the run stopped early or the output is still swinging."""
+    """Step overshoot (%); 1000 if the run stopped early or the output is still swinging.
+
+    The step is at 10 us. "Final" is the value 60 us later: long enough for a ~20 kHz
+    low-pass to settle, short enough that a 60 Hz high-pass has barely drooped (taking it
+    later counts the high-pass droop as overshoot)."""
     try:
         t, y = _wave(f'{wd}/step{cl}.txt')
         if t[-1] < 299e-6:
             return 1000.0
-        base, fin = np.interp(9e-6, t, y), np.interp(280e-6, t, y)
+        base, fin = np.interp(9e-6, t, y), np.interp(70e-6, t, y)
         sw = fin - base
-        m = (t > 10e-6) & (t < 280e-6)
+        m = (t > 10e-6) & (t < 70e-6)
         peak = (y[m] - base).max() if sw > 0 else (y[m] - base).min()
         tail = y[(t > 230e-6) & (t < 280e-6)]
         if abs(sw) < 1e-6 or tail.max() - tail.min() > 0.1 * abs(sw):
@@ -173,18 +184,26 @@ def _swing(thd):
 def stage2(body, rest_v, bamp, wd, timeout=180):
     """Overload recovery (20 kHz burst, 1-6 ms) and start-up from 0 V rails."""
     res = {}
-    out = _run(bench(body, src=src_burst(bamp)), f'tran 5u 1.2\nwrdata {wd}/burst.txt v(OUT)', wd, timeout, 'burst')
-    try:
-        t, y = _wave(f'{wd}/burst.txt')
-        if t[-1] < 1.19:
-            raise RuntimeError('burst run stopped early')
-        bad = np.where((t > 6e-3) & (np.abs(y - rest_v) > 0.01))[0]
-        res['recovery_s'] = (t[bad[-1]] - 6e-3) if len(bad) else 0.0
-        if len(bad) and bad[-1] >= len(t) - 2:
+    # The 20 kHz clipping needs a 1 us step cap. Simulate 0.1 s first; only a circuit that has not
+    # recovered by then gets the full 1.2 s (the limit is 1 s).
+    out = ''
+    for stop in (0.1, 1.2):
+        out += _run(bench(body, src=src_burst(bamp), hum=False, gear=True),
+                    f'tran 1u {stop} 0 1u\nwrdata {wd}/burst.txt v(OUT)', wd, timeout, 'burst')
+        try:
+            t, y = _wave(f'{wd}/burst.txt')
+            if t[-1] < stop - 0.01:
+                raise RuntimeError('burst run stopped early')
+            bad = np.where((t > 6e-3) & (np.abs(y - rest_v) > 0.01))[0]
+            done = not len(bad) or bad[-1] < len(t) - 2      # back within 10 mV before the end
+            res['recovery_s'] = (t[bad[-1]] - 6e-3) if len(bad) else 0.0
+            if done:
+                break
             res['recovery_s'] = 100.0
-    except Exception:
-        res['recovery_s'] = 100.0
-    out2 = _run(bench(body, src=SRC_DC, supplies='ramp'), f'tran 100u 4 uic\nwrdata {wd}/start.txt v(OUT)', wd, timeout, 'startup')
+        except Exception:
+            res['recovery_s'] = 100.0
+            break
+    out2 = _run(bench(body, src=SRC_DC, supplies='ramp', hum=False, gear=True), f'tran 100u 4 uic\nwrdata {wd}/start.txt v(OUT)', wd, timeout, 'startup')
     try:
         t, y = _wave(f'{wd}/start.txt')
         if t[-1] < 3.99:
@@ -258,7 +277,7 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
         return res
 
     # 3. 1 nF load, noise, hum
-    c = _ac('1n') + ['alter CL 10p', 'noise v(OUT) VPZ dec 20 20 20k 1', 'echo "NOISE=$&inoise_total"',
+    c = _ac('1n') + ['alter CL 10p', 'noise v(OUT) VPZ dec 20 20 20k 1', 'echo "NOISE=$&onoise_total"',
                      'alter VPZ ac=0', 'alter VHUM ac=1', 'ac lin 3 59 61', 'meas ac hum find vm(OUT) at=60',
                      'echo "HUM=$&hum"']
     b = _vals(_run(bench(body), '\n'.join(c), wd, 15, 'ac1n+noise'))
@@ -267,7 +286,7 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     b1 = _band(b, '1N')                 # at 1 nF: flatness and peaking must hold too
     res['flatness_db'] = max(res['flatness_db'], b1['flatness_db'])
     res['passband_peak_db'] = max(res['passband_peak_db'], b1['passband_peak_db'])
-    res['noise_uv'] = b['NOISE'] * 1e6
+    res['noise_uv'] = b['NOISE'] / 10 ** (g / 20) * 1e6    # output noise 20 Hz-20 kHz / 1 kHz gain
     res['hum_uv'] = b['HUM'] / 10 ** (g / 20) * 1e6
     res['stage'] = 3
     if upto <= 3:
@@ -298,8 +317,8 @@ def measure(body, facts, keep=None, upto=6, slow_timeout=180):
     # 5. THD per level, stopping once it reaches 1 % (upto=5: only SPEC.md's 10-100 mV levels)
     thd = []
     for i, amp in enumerate(THD_LEVELS if upto > 5 else SPEC_THD_LEVELS):
-        _run(bench(body), f'alter @VPZ[sin] = [ 0 {amp * math.sqrt(2):.6g} 1k ]\ntran 1u 6m 4m 2u\n'
-                          f'wrdata {wd}/thd{i}.txt v(OUT)', wd, 6, f'thd{i}')
+        _run(bench(body), f'alter @VPZ[sin] = [ 0 {amp * math.sqrt(2):.6g} 1k ]\n'
+                          f'tran 1u {THD_T0 + 2e-3:.6g} {THD_T0:.6g} 2u\nwrdata {wd}/thd{i}.txt v(OUT)', wd, 30, f'thd{i}')
         thd.append(_thd(wd, i))
         if thd[-1] >= 1.0:
             break
