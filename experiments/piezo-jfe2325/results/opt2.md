@@ -1,7 +1,7 @@
 # NOWPAC noise/swing trade-off, 2026-12-19
 
 `designs/optimize.py sh|bh --weights 1,0.8,0.6,0.4 --evals 120`, commit 5ee02e9.
-Pareto fronts over every feasible evaluation: `opt2_sh_front.json`, `opt2_bh_front.json`.
+Raw evaluations stay in the run folders (`runs/`, not tracked).
 Noise is input-referred, 20 Hz-20 kHz; swing is the 1 kHz input where THD reaches 1 %
 (bisected); every point meets every fast SPEC.md line and draws <= 125 mW.
 
