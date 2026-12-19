@@ -53,7 +53,9 @@ def front(s, v, gate_net, source, lab_j, lab_q):
     s.r(c, (sx, 5.6), 'RCB ' + R(v['rcb']), 'top'); s.dot((sx, 5.6)); text(s, (sx - 0.55, 5.9), 'X')
     s.r((sx, 5.6), (sx, 7.6), 'RCA ' + R(v['rca']), 'top'); s.net((sx, 7.6), '+18 V', 'top')
     s.w((sx, 5.6), (5.2, 5.6)); s.c((5.2, 5.6), (7.6, 5.6), 'CB ' + C(v['cb'])); s.net((7.6, 5.6), 'N (bootstrap)')
-    s.w(c, (5.0, 3.6)); s.dot((5.0, 3.6)); s.c((5.0, 3.6), (5.0, 1.4), 'CK ' + C(v['ccomp']), 'bottom'); s.gnd((5.0, 1.4))
+    s.w(c, (5.0, 3.6)); s.dot((5.0, 3.6)); s.c((5.0, 3.6), (5.0, 1.4), 'CK ' + C(v['ccomp']), 'bottom')
+    ys = -2.6 if source == 'piezo' else -1.4             # CK returns to the JFET source pin: shortest loop
+    s.w((5.0, 1.4), (5.0, ys)); s.w((5.0, ys), (sx, ys)); s.dot((sx, ys))
     s.c((5.0, 3.6), (9.2, 3.6), 'CC ' + C(v['cc'])); s.dot((9.2, 3.6)); text(s, (9.0, 3.95), 'A')
     s.r((9.2, 3.6), (9.2, 1.4), 'RA ' + R(v['ra']), 'top'); s.gnd((9.2, 1.4))
     u = opamp(s, 'in2', (10.2, 3.6), 'U1'); s.w((9.2, 3.6), u['in2'])

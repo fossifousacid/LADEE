@@ -4,7 +4,8 @@ Both JFE2325 halves in parallel (gates = PZP, sources = PZN): half the voltage n
 JFET, where the balanced input has sqrt(2) times it. The piezo's cold end is the sources,
 returned to ground through a small RS (its noise is in series with the piezo). BC847C
 cascode; collector load split RCa + RCb, bootstrapped from the op amp's feedback node;
-collector capacitor sets a single-pole charge loop crossing unity at f_u, wide enough
+collector capacitor CK, returned to the JFET sources (the shortest loop through the
+input pair and cascode, kept off RS and the ground trace), sets a single-pole charge loop crossing unity at f_u, wide enough
 (~300 kHz) to cut the input's 2nd harmonic ~300x at 1 kHz. Band shaping is outside the
 loop: U2 a 20 kHz Sallen-Key low-pass, U3 a 60 Hz Sallen-Key high-pass.
 """
@@ -41,7 +42,7 @@ def body(v):
     out = [f'RB1 VP B {v["rb1"]:.6g}', f'RB2 B 0 {v["rb2"]:.6g}', 'CBB B 0 10u',
            'XJ1 PZP PZN E JFE2325', 'XJ2 PZP PZN E JFE2325', f'RS PZN 0 {v["rs"]:.6g}',
            'Q1 C B E DI_BC847C', f'RCA VP X {v["rca"]:.6g}', f'RCB X C {v["rcb"]:.6g}', f'CB N X {v["cb"]:.6g}',
-           f'CK C 0 {v["ccomp"]:.6g}', f'CC C A {v["cc"]:.6g}', f'RA A 0 {v["ra"]:.6g}',
+           f'CK C PZN {v["ccomp"]:.6g}', f'CC C A {v["cc"]:.6g}', f'RA A 0 {v["ra"]:.6g}',
            'XU1 A N VP VN O1 OPA1692', f'R2 O1 N {v["r2"]:.6g}', f'R1 N K {v["r1"]:.6g}', f'C1 K 0 {v["c1"]:.6g}',
            f'CF O1 PZP {v["cf"]:.6g}',
            # U2: 20 kHz low-pass
